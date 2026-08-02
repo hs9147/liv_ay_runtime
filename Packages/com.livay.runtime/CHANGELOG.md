@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- 세 어셈블리 모두 `Newtonsoft.Json.dll`을 **명시적으로** 참조한다. `Livay.Runtime.Tests`는
+  `overrideReferences: true`이면서 nunit만 나열해, 에디터에서 열자마자
+  `CS0246: The type or namespace name 'Newtonsoft' could not be found`로 깨졌다.
+  mono 하네스는 소스를 직접 컴파일하고 asmdef를 읽지 않으므로 이 결함을 볼 수 없다.
+
+### Changed
+
+- `unity: "6000.3"` — Unity 6.3 LTS(6000.3.20f1)로 확정.
+- `com.unity.nuget.newtonsoft-json` 의존을 에디터가 실제로 해결한 **3.2.2**에 맞췄다
+  (초안의 3.2.1은 추정값이었다).
+
 ## [0.2.0] — 2026-08-02
 
 Loader의 나머지 반쪽. 0.1.0에서 "C# 등가물 없음"으로 남겨둔 스키마 검증을 채웠다.

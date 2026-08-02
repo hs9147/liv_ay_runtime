@@ -16,8 +16,8 @@
 sysinfo.txt
 
 # Local conformance runs (the harness is compiled ad hoc; nothing built is committed)
-*.exe
-*.dll
-*.mdb
-*.pdb
-TestResult.xml
+/*.exe
+/*.dll
+/*.mdb
+/*.pdb
+/TestResult.xml

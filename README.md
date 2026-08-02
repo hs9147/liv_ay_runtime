@@ -37,8 +37,17 @@ https://github.com/hs9147/liv_ay_runtime.git?path=Packages/com.livay.runtime
 
 패키지 자체 문서는 [`Packages/com.livay.runtime/README.md`](Packages/com.livay.runtime/README.md).
 
-## ProjectSettings
+## 에디터 버전
 
-`ProjectSettings/`는 비어 있다. 지원 Unity 버전이 아직 확정되지 않아
-`ProjectVersion.txt`를 임의로 박지 않았다 — 처음 여는 에디터가 자기 버전으로 생성하며,
-**그 결과를 커밋해야** 이후 모두가 같은 에디터 버전에 고정된다.
+```
+ProjectSettings/ProjectVersion.txt   6000.3.20f1 (Unity 6.3 LTS)
+```
+
+에디터가 실제로 해결한 버전이 `Packages/packages-lock.json`에 고정돼 있다 — 내가
+초안에서 추정했던 값이 아니라 이쪽이 사실이다.
+
+| 패키지 | 해결된 버전 |
+|---|---|
+| `com.unity.nuget.newtonsoft-json` | 3.2.2 |
+| `com.unity.test-framework` | 1.6.0 |
+| `com.livay.runtime` | `file:com.livay.runtime` (임베드 인식됨) |
