@@ -26,11 +26,6 @@ sysinfo.txt
 .idea/
 .vscode/
 
-# com.unity.purchasing writes this on open. It is IAP configuration for a package
-# this runtime does not use, and it disappears entirely if that package is trimmed.
-/Assets/Resources/BillingMode.json
-/Assets/Resources/BillingMode.json.meta
-
 # macOS
 .DS_Store
 

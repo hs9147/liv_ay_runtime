@@ -51,3 +51,9 @@ ProjectSettings/ProjectVersion.txt   6000.3.20f1 (Unity 6.3 LTS)
 | `com.unity.nuget.newtonsoft-json` | 3.2.2 |
 | `com.unity.test-framework` | 1.6.0 |
 | `com.livay.runtime` | `file:com.livay.runtime` (임베드 인식됨) |
+
+프로젝트 템플릿이 딸려 보낸 패키지 6개(`ai.navigation` · `analytics` · `collab-proxy` ·
+`purchasing` · `timeline` · `xr.legacyinputhelpers`)는 아무것도 요구하지 않아 제거했다.
+`services.core` · `services.analytics`가 따라 나가면서 **`newtonsoft-json`을 요구하는 것이
+`com.livay.runtime` 하나로 정리됐다** — 의존이 왜 있는지가 그래프에 그대로 보인다.
+`ide.rider` · `ide.visualstudio`는 코드 내비게이션용이라 남겼다.
