@@ -21,7 +21,7 @@ com.livay.runtime  ·  Unity 2021.3+  ·  com.unity.nuget.newtonsoft-json 3.2.1
 
 | 레이어 | 상태 |
 |---|---|
-| 1. Input — Definition 파서 + Loader 참조 검증 | ✅ `DefinitionLoader` |
+| 1. Input — Definition 파서 + Loader 검증 (스키마 + 참조) | ✅ `DefinitionLoader`, `JsonSchemaValidator` |
 | 2. Core Engine — 규칙 엔진 (정본 상태) | ✅ `Engine`, `Primitives`, `Board`, `Rng` |
 | 2. 정합성 하네스 | ✅ `ConformanceRunner` (+ `Tools~/ConformanceCli`) |
 | 3. Physics & Rendering — Addressables 스포너, 레이아웃, 주사위 연출 | ⬜ 미착수 |
@@ -35,9 +35,35 @@ CI에서 돌릴 수 있다.
 
 미구현으로 남긴 것 중 명시할 것:
 
-- **JSON Schema 구조 검증** — Loader는 참조 무결성만 본다. 스키마 검증은 계약의 ajv가
-  담당하며, C# 쪽 등가물은 아직 없다.
 - 물리 주사위 연출 (U1: 눈은 이미 시드 RNG가 결정한다. 남은 것은 착지 보정뿐이다).
+
+## Loader 게이트
+
+계약의 `assertDefinition`과 같은 두 단계다 — **스키마 → 참조 무결성**.
+
+```csharp
+var result = DefinitionLoader.Validate(json);   // 진단만
+GameDefinition def = DefinitionLoader.Assert(json);  // 통과 못 하면 INVALID_DEFINITION
+```
+
+`JsonSchemaValidator`는 범용 JSON Schema 구현이 **아니다.** 계약 스키마가 실제로 쓰는
+키워드만 구현하고, **모르는 키워드를 만나면 건너뛰지 않고 예외를 던진다.** 이게 이
+설계의 핵심이다 — 조용히 무시하는 검증기는 스키마가 엄격해질수록 계속 "valid"를
+보고하게 되고, 그러면 런타임이 계약은 거절하는 정의를 받아들이면서 일치한다고 주장한다.
+
+### 벤더링된 스키마
+
+픽스처와 달리 **스키마는 벤더링한다.** 런타임은 계약 체크아웃 없이도 정의를 검증할 수
+있어야 하기 때문이다 (repo-operations-final §3.4의 패턴: 소비자는 **좌표**를 고정한다).
+
+```sh
+python3 Tools~/sync-schema.py ../liv_ay_contract
+```
+
+스탬프된 버전이 계약과 같은데 내용이 다르면 **재벤더링을 거부한다** — 계약이 버전을 안
+올리고 스키마를 바꿨다는 뜻이고, 그걸 조용히 흡수하면 소비자가 자기가 무엇을
+받아들이는지에 대해 거짓말을 시작한다. 계약이 옆에 있으면 테스트가 사본의 드리프트를
+잡는다.
 
 ## 정합성 스위트 실행
 
@@ -53,7 +79,8 @@ CI에서 돌릴 수 있다.
 
 ```sh
 mcs -langversion:7.2 -out:conformance.exe -r:Newtonsoft.Json.dll \
-    Runtime/Core/*.cs Runtime/Conformance/*.cs 'Tools~/ConformanceCli/Program.cs'
+    Runtime/Core/*.cs Runtime/Core/Schema/*.cs Runtime/Conformance/*.cs \
+    'Tools~/ConformanceCli/Program.cs'
 LIVAY_FIXTURES=../liv_ay_contract/fixtures mono conformance.exe
 ```
 
@@ -61,7 +88,7 @@ LIVAY_FIXTURES=../liv_ay_contract/fixtures mono conformance.exe
 Golden Replay conformance — protocol 1.0.0
   fixtures 51, replays 50, commands 401
   no drift
-Loader reference check — 51 definitions, 0 unresolved reference(s)
+Loader validation (schema 1.1.0) — 51 definitions, 0 fault(s)
 ```
 
 드리프트가 있으면 종료 코드 1과 함께 어긋난 스냅샷의 양쪽을 출력한다.

@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.2.0] — 2026-08-02
+
+Loader의 나머지 반쪽. 0.1.0에서 "C# 등가물 없음"으로 남겨둔 스키마 검증을 채웠다.
+
+### Added
+
+- `JsonSchemaValidator` — 계약 스키마가 쓰는 키워드만 구현하고, **모르는 키워드를
+  만나면 예외를 던진다.** 조용히 무시하는 검증기는 스키마가 엄격해질수록 계속
+  "valid"를 보고하므로 없느니만 못하다.
+  구현: `type` `properties` `required` `additionalProperties` `items` `enum` `const`
+  `minimum` `minItems` `maxItems` `minProperties` `minLength` `pattern` `uniqueItems` `oneOf`.
+- `DefinitionLoader.Validate` / `.Assert` — 계약 `validate.ts`와 같은 2단계 게이트
+  (스키마 → 참조 무결성). 진단은 경로가 붙은 한 줄씩.
+- `GameDefinitionSchema` — 계약에서 벤더링한 스키마 + 버전 스탬프. 런타임은 계약
+  체크아웃 없이도 검증할 수 있어야 한다.
+- `Tools~/sync-schema.py` — 재벤더링 스크립트. 스탬프가 계약 버전과 같은데 내용이
+  다르면 거부한다.
+
+### Changed
+
+- `ConformanceRunner`가 정의를 `DefinitionLoader.Assert`로 읽는다. 참조 구현의
+  하네스와 같아졌다 — 런타임이 로드를 거부할 픽스처는 재현된 것이 아니다.
+
+### Verified
+
+- 스키마 검증 등가성: 51개 픽스처를 무작위 변이시킨 **391개 정의**에 대해 계약의 ajv와
+  대조 — **판정 불일치 0, 진단 문구 불일치 0**. 26종의 결함이 등장했고 구현한 모든
+  키워드가 최소 한 번씩 발동했다.
+- 정합성 스위트: 픽스처 51, 리플레이 50, 커맨드 401 — 드리프트 0 (변화 없음).
+- 테스트 11개 통과 (정합성 5 + Loader 6).
+
 ## [0.1.0] — 2026-08-02
 
 첫 릴리스. Unity Runtime의 1·2 레이어(Input / Core Engine)와 정합성 하네스.

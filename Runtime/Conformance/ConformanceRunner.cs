@@ -115,16 +115,13 @@ namespace Livay.Runtime
                 GameDefinition def;
                 try
                 {
-                    def = LivayJson.Parse<GameDefinition>(File.ReadAllText(Path.Combine(fixturesDir, entry.Definition)));
+                    // Through the Loader's gate, as the reference harness does: a fixture
+                    // that the runtime would refuse to load has not been reproduced.
+                    def = DefinitionLoader.Assert(File.ReadAllText(Path.Combine(fixturesDir, entry.Definition)));
                 }
                 catch (Exception e)
                 {
-                    result.Drift.Add(new Drift { Id = entry.Id, Detail = "definition failed to load: " + e.Message });
-                    continue;
-                }
-                if (def == null || def.SchemaVersion == null)
-                {
-                    result.Drift.Add(new Drift { Id = entry.Id, Detail = "definition has no schemaVersion" });
+                    result.Drift.Add(new Drift { Id = entry.Id, Detail = "definition rejected by the Loader: " + e.Message });
                     continue;
                 }
                 if (entry.Replay == null) continue;

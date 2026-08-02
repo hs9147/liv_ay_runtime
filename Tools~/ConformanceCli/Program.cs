@@ -33,21 +33,22 @@ internal static class Program
             exit = 1;
         }
 
-        // The Loader's own gate, run over the same corpus: every shipped definition must
-        // resolve every name it uses.
+        // The Loader's own gate, run over the same corpus: schema shape first, then every
+        // name a definition uses must resolve.
         var checkedDefs = 0;
         var faults = 0;
         foreach (var entry in ConformanceRunner.LoadManifest(fixtures).Fixtures)
         {
-            var def = DefinitionLoader.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(fixtures, entry.Definition)));
+            var validation = DefinitionLoader.Validate(System.IO.File.ReadAllText(System.IO.Path.Combine(fixtures, entry.Definition)));
             checkedDefs++;
-            foreach (var issue in DefinitionLoader.CheckReferences(def))
+            foreach (var line in validation.Describe())
             {
-                Console.WriteLine("    " + entry.Id + " " + issue);
+                Console.WriteLine("    " + entry.Id + " " + line);
                 faults++;
             }
         }
-        Console.WriteLine("Loader reference check — " + checkedDefs + " definitions, " + faults + " unresolved reference(s)");
+        Console.WriteLine("Loader validation (schema " + GameDefinitionSchema.ContractVersion + ") — "
+                          + checkedDefs + " definitions, " + faults + " fault(s)");
         return faults > 0 ? 1 : exit;
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "com.livay.runtime",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Liv-ay Runtime",
   "description": "Game Definition runtime for Unity — the C# implementation of the liv_ay_contract rules engine. Imported into a project as a UPM package; not a service.",
   "unity": "2021.3",

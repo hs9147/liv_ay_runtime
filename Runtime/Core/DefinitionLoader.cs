@@ -10,6 +10,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 
 namespace Livay.Runtime
 {
@@ -25,11 +26,71 @@ namespace Livay.Runtime
         public override string ToString() { return Path + ": \"" + Value + "\" is not " + Expected; }
     }
 
+    public class ValidationResult
+    {
+        public List<SchemaError> SchemaErrors = new List<SchemaError>();
+        public List<ReferenceIssue> References = new List<ReferenceIssue>();
+        public bool Valid { get { return SchemaErrors.Count == 0 && References.Count == 0; } }
+
+        /// One line per fault, addressed by path — the form the Studio editor puts beside
+        /// the line. An error dump is not an acceptable output for an author.
+        public List<string> Describe()
+        {
+            var lines = new List<string>();
+            foreach (var e in SchemaErrors) lines.Add(e.ToString());
+            foreach (var r in References) lines.Add(r.Path + ": \"" + r.Value + "\" does not name " + r.Expected);
+            return lines;
+        }
+    }
+
     public static class DefinitionLoader
     {
+        private static JObject _schema;
+
+        public static JObject Schema
+        {
+            get
+            {
+                if (_schema == null) _schema = JObject.Parse(GameDefinitionSchema.Json);
+                return _schema;
+            }
+        }
+
+        /// Parse only. Use Validate or Assert when the definition comes from outside.
         public static GameDefinition Load(string json)
         {
             return LivayJson.Parse<GameDefinition>(json);
+        }
+
+        public static ValidationResult Validate(string json)
+        {
+            return Validate(JToken.Parse(json));
+        }
+
+        public static ValidationResult Validate(JToken definition)
+        {
+            var result = new ValidationResult();
+            result.SchemaErrors = JsonSchemaValidator.Validate(definition, Schema);
+            // References are only meaningful over a schema-shaped definition; checking a
+            // malformed one would report the same fault twice in two vocabularies.
+            if (result.SchemaErrors.Count == 0)
+            {
+                result.References = CheckReferences(definition.ToObject<GameDefinition>(LivayJson.Serializer));
+            }
+            return result;
+        }
+
+        /// Load a definition or refuse it — the Loader's gate (§3.2).
+        public static GameDefinition Assert(string json)
+        {
+            var parsed = JToken.Parse(json);
+            var result = Validate(parsed);
+            if (!result.Valid)
+            {
+                throw new EngineError("INVALID_DEFINITION",
+                    "Invalid Game Definition:\n- " + string.Join("\n- ", result.Describe().ToArray()));
+            }
+            return parsed.ToObject<GameDefinition>(LivayJson.Serializer);
         }
 
         // NOT checked: winConditions[].subject. It is "active"/"lastMoved", a player, a
