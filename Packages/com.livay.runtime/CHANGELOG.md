@@ -31,6 +31,18 @@ Loader의 나머지 반쪽. 0.1.0에서 "C# 등가물 없음"으로 남겨둔 �
 - 정합성 스위트: 픽스처 51, 리플레이 50, 커맨드 401 — 드리프트 0 (변화 없음).
 - 테스트 11개 통과 (정합성 5 + Loader 6).
 
+### Repository
+
+패키지 내용은 그대로지만 **저장소 구조가 바뀌었다.** 저장소 루트가 Unity 프로젝트가
+되고 패키지는 `Packages/com.livay.runtime`에 임베드된다. 설치 URL에 `?path=`가 필요하다:
+
+```
+https://github.com/hs9147/liv_ay_runtime.git?path=Packages/com.livay.runtime
+```
+
+패키지만 있는 저장소는 에디터로 열 수 없어 Test Runner도 MCP도 붙지 않았다. 아직
+릴리스 태그가 없으므로 이 변경으로 깨지는 소비자는 없다.
+
 ## [0.1.0] — 2026-08-02
 
 첫 릴리스. Unity Runtime의 1·2 레이어(Input / Core Engine)와 정합성 하네스.

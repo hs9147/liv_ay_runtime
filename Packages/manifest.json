@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1",
+    "com.unity.test-framework": "1.1.33"
+  },
+  "testables": [
+    "com.livay.runtime"
+  ]
+}

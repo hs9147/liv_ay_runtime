@@ -1,13 +1,19 @@
-# Unity
-Library/
-Temp/
-Obj/
-Build/
-Logs/
-UserSettings/
+# Unity project (generated — the Editor rebuilds these on open)
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+.vs/
 *.csproj
 *.sln
+*.unityproj
 *.userprefs
+sysinfo.txt
 
 # Local conformance runs (the harness is compiled ad hoc; nothing built is committed)
 *.exe
