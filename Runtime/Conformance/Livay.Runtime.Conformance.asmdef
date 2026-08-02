@@ -1,0 +1,16 @@
+{
+  "name": "Livay.Runtime.Conformance",
+  "rootNamespace": "Livay.Runtime",
+  "references": [
+    "Livay.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

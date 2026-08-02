@@ -1,0 +1,17 @@
+# Unity
+Library/
+Temp/
+Obj/
+Build/
+Logs/
+UserSettings/
+*.csproj
+*.sln
+*.userprefs
+
+# Local conformance runs (the harness is compiled ad hoc; nothing built is committed)
+*.exe
+*.dll
+*.mdb
+*.pdb
+TestResult.xml
