@@ -1,0 +1,5 @@
+﻿<Solution>
+  <Project Path="Livay.Runtime.Conformance.csproj" />
+  <Project Path="Livay.Runtime.csproj" />
+  <Project Path="Livay.Runtime.Tests.csproj" />
+</Solution>
