@@ -8,12 +8,31 @@
 /[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
-.vs/
-*.csproj
+sysinfo.txt
+*.unitypackage
+*.apk
+*.aab
+*.app
+
+# IDE / solution files — regenerated from the asmdefs on every open, so committing
+# them produces churn and nothing else. Unity 6 emits .slnx, which *.sln misses.
 *.sln
+*.slnx
+*.csproj
 *.unityproj
 *.userprefs
-sysinfo.txt
+*.vsconfig
+.vs/
+.idea/
+.vscode/
+
+# com.unity.purchasing writes this on open. It is IAP configuration for a package
+# this runtime does not use, and it disappears entirely if that package is trimmed.
+/Assets/Resources/BillingMode.json
+/Assets/Resources/BillingMode.json.meta
+
+# macOS
+.DS_Store
 
 # Local conformance runs (the harness is compiled ad hoc; nothing built is committed)
 /*.exe
