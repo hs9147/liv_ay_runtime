@@ -33,6 +33,14 @@ sysinfo.txt
 # macOS
 .DS_Store
 
+/Packages/com.ivanmurak.unity-mcp/*
+/.claude/
+
+# Unity MCP 플러그인이 자동 설치하는 NuGet 의존성 (18MB).
+# 버전은 Packages/manifest.json에 고정돼 있으므로 재설치하면 동일하게 복원된다.
+/Assets/Plugins/
+/Assets/Plugins.meta
+
 # Local conformance runs (the harness is compiled ad hoc; nothing built is committed)
 /*.exe
 /*.dll
