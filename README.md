@@ -37,6 +37,9 @@ https://github.com/hs9147/liv_ay_runtime.git?path=Packages/com.livay.runtime
 
 패키지 자체 문서는 [`Packages/com.livay.runtime/README.md`](Packages/com.livay.runtime/README.md).
 
+3·4 레이어(연출·입력) 착수는 [`docs/layer-3-4-handover.md`](docs/layer-3-4-handover.md) —
+에디터에서만 검증되는 작업이라 Unity MCP가 붙은 세션이 이어받는다.
+
 ## 에디터 버전
 
 ```
