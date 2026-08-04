@@ -26,6 +26,10 @@ sysinfo.txt
 .idea/
 .vscode/
 
+# NuGet / Plugins — restored by the package manager on every open
+/Assets/Plugins/
+/Assets/Plugins.meta
+
 # macOS
 .DS_Store
 
