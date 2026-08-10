@@ -77,6 +77,14 @@ namespace Livay.Runtime
         [JsonProperty("addedNodes")] public List<string> AddedNodes;
         [JsonProperty("addedEdges")] public List<string[]> AddedEdges;
 
+        /// Keys this class does not model, carried through untouched.
+        ///
+        /// A campaign's `initialState` is schema-typed as a bare object and the reference
+        /// merges it with an object spread, which keeps whatever it finds. Round-tripping
+        /// through a typed class would drop anything unrecognised, and the loss would only
+        /// show up as a missing key in a snapshot much later.
+        [JsonExtensionData] private IDictionary<string, Newtonsoft.Json.Linq.JToken> Unmodelled { get; set; }
+
         // --- Tri-state fields ---------------------------------------------------
         // A capability's ledger ships with the capability: `lastMove` exists (as null)
         // the moment a rule declares lastMoveThrough, and does not exist at all

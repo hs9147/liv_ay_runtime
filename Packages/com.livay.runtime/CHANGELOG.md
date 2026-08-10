@@ -4,6 +4,17 @@
 
 ### Fixed
 
+- **키 순서 패리티.** JavaScript 객체는 정수형 키를 오름차순으로 먼저 열거하고 나머지를
+  생성 순서로 돌려준다. `OrderedMap`은 삽입 순서만 지켰으므로, 말 id가 `"10"`·`"2"`처럼
+  숫자인 정의에서 쌓인 노드의 `nodeToPiece` 승자가 갈렸다 — **두 엔진이 서로 다른 말을
+  잡았다** (참조: `"10"`, 이식본: `"2"`). ECMAScript array-index 규칙을 구현했다.
+- **`initialState` 유실.** 캠페인 carry-in이 `GameState`가 모델링하지 않은 키를 담고
+  있으면 타입 왕복에서 조용히 사라졌다. 참조의 객체 스프레드는 그대로 보존한다.
+  `[JsonExtensionData]`로 통과시킨다.
+- **`pattern`의 `$` 의미 차이.** .NET의 `$`는 끝의 개행 앞에서도 매치되고 어떤
+  RegexOptions로도 끌 수 없어, `"1.0.0\n"`을 런타임은 통과시키고 ajv는 거절했다.
+  `$` → `\z`로 다시 쓴다 (이스케이프·문자 클래스 안의 `$`는 제외).
+
 - 세 어셈블리 모두 `Newtonsoft.Json.dll`을 **명시적으로** 참조한다. `Livay.Runtime.Tests`는
   `overrideReferences: true`이면서 nunit만 나열해, 에디터에서 열자마자
   `CS0246: The type or namespace name 'Newtonsoft' could not be found`로 깨졌다.

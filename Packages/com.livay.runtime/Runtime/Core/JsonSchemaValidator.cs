@@ -137,7 +137,7 @@ namespace Livay.Runtime
                     var pattern = keyword.Value<string>();
                     // ECMAScript mode so `\d` and friends mean what they mean in the
                     // reference's JavaScript, not what .NET widens them to in Unicode.
-                    if (!Regex.IsMatch(inst.Value<string>(), pattern, RegexOptions.ECMAScript))
+                    if (!Regex.IsMatch(inst.Value<string>(), EndAnchored(pattern), RegexOptions.ECMAScript))
                     {
                         Fail(errors, path, "must match pattern \"" + pattern + "\"");
                     }
@@ -253,6 +253,40 @@ namespace Livay.Runtime
                     Fail(errors, path, "must match exactly one schema in oneOf");
                 }
             }
+        }
+
+        /// Rewrite `$` as `\z`.
+        ///
+        /// In JavaScript without the `m` flag, `$` means the absolute end of the input.
+        /// In .NET it also matches just BEFORE a trailing newline, and no RegexOptions
+        /// turns that off — so `"1.0.0\n"` would satisfy `^1\.\d+\.\d+$` here while ajv
+        /// rejects it, which is exactly the "the studio says no but the runtime says yes"
+        /// split the dual implementation exists to prevent.
+        ///
+        /// Only a `$` that is unescaped and outside a character class is an anchor.
+        internal static string EndAnchored(string pattern)
+        {
+            var rewritten = new System.Text.StringBuilder(pattern.Length + 4);
+            var inClass = false;
+            for (var i = 0; i < pattern.Length; i++)
+            {
+                var c = pattern[i];
+                if (c == '\\' && i + 1 < pattern.Length)
+                {
+                    rewritten.Append(c).Append(pattern[i + 1]);
+                    i++;
+                    continue;
+                }
+                if (c == '[') inClass = true;
+                else if (c == ']') inClass = false;
+                else if (c == '$' && !inClass)
+                {
+                    rewritten.Append("\\z");
+                    continue;
+                }
+                rewritten.Append(c);
+            }
+            return rewritten.ToString();
         }
 
         private static string Escape(string token)
