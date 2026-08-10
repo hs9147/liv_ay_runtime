@@ -4,6 +4,7 @@
   "references": [
     "Livay.Runtime",
     "Livay.Runtime.Conformance",
+    "Livay.Runtime.Presentation",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

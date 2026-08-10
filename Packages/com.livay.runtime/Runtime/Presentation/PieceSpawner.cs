@@ -1,0 +1,159 @@
+// S2/S3 — Spawns piece GameObjects from GameState and keeps them in sync.
+//
+// S2: SpawnInitial() — loads each piece's prefab from Addressables (or falls
+//     back to a primitive capsule per U6) and places it at its board position.
+// S3: SyncToState() — moves existing GameObjects to match a new GameState;
+//     call this after every Engine.ApplyCommand().
+//
+// Coordinate convention: board layout is in the XZ plane.
+// BoardLayout.Compute() returns Vector2(x, y); world position = (x, 0, y).
+// This keeps y-axis as "up" for lighting / camera, matching Unity's default.
+//
+// State is authoritative — this component only reads GameState, never writes it.
+
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
+
+namespace Livay.Runtime.Presentation
+{
+    public class PieceSpawner : MonoBehaviour
+    {
+        public PieceKindMap KindMap;
+
+        [Tooltip("World-space units between adjacent board cells.")]
+        public float CellSize = 1f;
+
+        // pieceId → live GameObject (or fallback primitive)
+        readonly Dictionary<string, GameObject> _live = new Dictionary<string, GameObject>();
+
+        // Addressables handles kept for proper release on destroy.
+        readonly List<AsyncOperationHandle<GameObject>> _handles =
+            new List<AsyncOperationHandle<GameObject>>();
+
+        // ------------------------------------------------------------------
+        // S2: Initial spawn
+        // ------------------------------------------------------------------
+
+        // Pre-creates GameObjects for ALL pieces in def.Pieces, including those in
+        // reserve (SetActive false). This lets SyncToState handle any transition —
+        // board→board, board→reserve, reserve→board — without additional spawning.
+        public IEnumerator SpawnInitial(GameDefinition def, GameState state)
+        {
+            if (def.Pieces == null) yield break;
+
+            var layout = BoardLayout.Compute(def, state, CellSize);
+
+            foreach (var pieceDef in def.Pieces)
+            {
+                string pieceId = pieceDef.Id;
+                string node = null;
+                state.Pieces?.TryGetValue(pieceId, out node);
+
+                // Position: on-board pieces use layout; reserve pieces get origin.
+                Vector2 pos = Vector2.zero;
+                if (node != null) layout.TryGetValue(node, out pos);
+
+                string kind = pieceDef.Kind ?? "pawn";
+                AssetReferenceGameObject prefabRef = KindMap != null ? KindMap.Get(kind) : null;
+
+                if (prefabRef == null || !prefabRef.RuntimeKeyIsValid())
+                {
+                    var go = SpawnFallback(pieceId, kind, pos);
+                    go.SetActive(node != null);
+                    continue;
+                }
+
+                var handle = prefabRef.InstantiateAsync(
+                    new Vector3(pos.x, 0f, pos.y), Quaternion.identity, transform);
+                yield return handle;
+
+                if (handle.Status == AsyncOperationStatus.Succeeded)
+                {
+                    handle.Result.name = pieceId;
+                    handle.Result.SetActive(node != null);
+                    _live[pieceId] = handle.Result;
+                    _handles.Add(handle);
+                }
+                else
+                {
+                    Debug.LogWarning("[PieceSpawner] Load failed for kind '" + kind + "' (piece '" + pieceId + "'); using fallback.");
+                    Addressables.Release(handle);
+                    var go = SpawnFallback(pieceId, kind, pos);
+                    go.SetActive(node != null);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // S3: Sync existing objects to a new state
+        // ------------------------------------------------------------------
+
+        public void SyncToState(GameDefinition def, GameState state)
+        {
+            if (state.Pieces == null) return;
+
+            var layout = BoardLayout.Compute(def, state, CellSize);
+
+            foreach (var pair in state.Pieces)
+            {
+                string pieceId = pair.Key;
+                string node = pair.Value;
+
+                GameObject go;
+                if (!_live.TryGetValue(pieceId, out go) || go == null) continue;
+
+                if (node == null)
+                {
+                    go.SetActive(false); // sent to reserve
+                    continue;
+                }
+
+                go.SetActive(true);
+                Vector2 pos;
+                if (layout.TryGetValue(node, out pos))
+                    go.transform.position = new Vector3(pos.x, 0f, pos.y);
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Helpers
+        // ------------------------------------------------------------------
+
+        GameObject SpawnFallback(string pieceId, string kind, Vector2 pos)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            go.name = pieceId + " [" + kind + "]";
+            go.transform.SetParent(transform);
+            go.transform.position = new Vector3(pos.x, 0f, pos.y);
+            go.transform.localScale = new Vector3(0.4f, 0.5f, 0.4f);
+            _live[pieceId] = go;
+            return go;
+        }
+
+        public bool TryGetPieceId(GameObject go, out string pieceId)
+        {
+            foreach (var pair in _live)
+                if (pair.Value == go) { pieceId = pair.Key; return true; }
+            pieceId = null;
+            return false;
+        }
+
+        static string FindKind(GameDefinition def, string pieceId)
+        {
+            if (def.Pieces != null)
+                foreach (var p in def.Pieces)
+                    if (p.Id == pieceId) return p.Kind ?? "pawn";
+            return "pawn";
+        }
+
+        void OnDestroy()
+        {
+            foreach (var h in _handles)
+                if (h.IsValid()) Addressables.Release(h);
+            _handles.Clear();
+        }
+    }
+}

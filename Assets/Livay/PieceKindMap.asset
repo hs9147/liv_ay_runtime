@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59bdcbeabe0ec49e3b4f387eaf56f36f, type: 3}
+  m_Name: PieceKindMap
+  m_EditorClassIdentifier: Livay.Runtime.Presentation::Livay.Runtime.Presentation.PieceKindMap
+  Entries:
+  - KindId: pawn
+    PrefabRef:
+      m_AssetGUID: 4e24f1b77721e48f188ce1eeb0477829
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+  - KindId: dice
+    PrefabRef:
+      m_AssetGUID: 392cdc73fd7814bcfac59b746c77489f
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+  - KindId: card
+    PrefabRef:
+      m_AssetGUID: 896afdbaa013a458bb179af00d76b599
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+  - KindId: token
+    PrefabRef:
+      m_AssetGUID: 7af975e81108643929aed3fa66ba4c25
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+  - KindId: tile
+    PrefabRef:
+      m_AssetGUID: 637365dc7782345ce997c992cc467746
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+  FallbackPrefab:
+    m_AssetGUID: 4e24f1b77721e48f188ce1eeb0477829
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
