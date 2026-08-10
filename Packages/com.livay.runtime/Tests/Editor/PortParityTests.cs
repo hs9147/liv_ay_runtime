@@ -101,6 +101,28 @@ namespace Livay.Runtime.Tests
             Assert.That(JsonSchemaValidator.EndAnchored("[a$]"), Is.EqualTo("[a$]"));
         }
 
+        // ------------------------------------------------------------------ visibility
+
+        [Test]
+        public void ViewHidesAHiddenPiecesSquareFromEveryoneButItsOwner()
+        {
+            // What the renderer is given must already be redacted. Drawing the raw state
+            // puts a hidden runner's square on screen — readable by the other player, and
+            // by anyone the screenshot reaches — while nothing about the game looks wrong.
+            var dir = ConformanceRunner.FindFixtures(System.IO.Directory.GetCurrentDirectory());
+            if (dir == null) Assert.Ignore("liv_ay_contract is not checked out; set LIVAY_FIXTURES");
+
+            var def = DefinitionLoader.Assert(
+                System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "scotland-yard-hidden-mini", "definition.json")));
+            var state = Engine.CreateInitialState(def);
+            Assert.That(state.Pieces.GetOr("mrx", null), Is.Not.Null, "the fixture should place the hidden piece");
+
+            Assert.That(Engine.View(def, state, "X").Pieces.GetOr("mrx", null),
+                Is.EqualTo(state.Pieces.GetOr("mrx", null)), "its owner still sees it");
+            Assert.That(Engine.View(def, state, "D").Pieces.GetOr("mrx", "sentinel"),
+                Is.Null, "everyone else sees it nowhere");
+        }
+
         // A two-square board where A stacks a second piece onto r0c0 and B can take it.
         private const string StackedDefinition = @"{
           ""schemaVersion"": ""1.0.0"",

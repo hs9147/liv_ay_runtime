@@ -160,6 +160,9 @@ Raycast → 말 선택 → `LegalMoves()`로 목적지 하이라이트 → 드�
 - **`kindVisibility`·`hidden`·`handVisibility`**: 숨은 정보가 있는 게임은 `View()`가
   redact한 상태를 그려야 한다. 원본 `GameState`를 그리면 정보가 새고, 그건 화면에
   나올 때까지 안 보인다.
+  → `GameController.Rendered`가 이 투영을 담당한다. 렌더러는 그것만 받고, 엔진 호출은
+  계속 `State`를 쓴다. `Viewer`가 비어 있으면 전부 보이며, 그건 한 화면 핫시트에서만
+  옳다.
 - **`chained`**: 연쇄 포획 중에는 턴이 넘어가지 않고 그 말에 묶인다. 턴 표시 UI가
   `ActivePlayer`만 보면 틀린다.
 - **`phases`·`apLeft`**: 한 플레이어가 연속으로 여러 번 두는 게임이 있다.

@@ -19,6 +19,10 @@ namespace Livay.Runtime.Presentation
     {
         public PieceSpawner Spawner;
 
+        [Tooltip("Whose eyes the board is drawn through. Empty = show everything, " +
+                 "which is only correct for hotseat play on one screen.")]
+        public string Viewer;
+
         GameDefinition _def;
         GameState _state;
 
@@ -26,10 +30,26 @@ namespace Livay.Runtime.Presentation
         public GameState State => _state;
         public bool IsInitialised => _def != null;
 
+        /// The state as `Viewer` may see it — a hidden runner's square, another player's
+        /// hand and every deck's order are redacted out of it.
+        ///
+        /// Drawing `State` instead leaks that information into the scene, where a
+        /// player can read it off the screen or out of a screenshot, and nothing about
+        /// the game looks wrong while it happens. Engine calls still take `_state`:
+        /// visibility is a projection for the renderer, never a second source of truth.
+        public GameState Rendered
+        {
+            get
+            {
+                return string.IsNullOrEmpty(Viewer) ? _state : Engine.View(_def, _state, Viewer);
+            }
+        }
+
         public void Init(GameDefinition def)
         {
             _def = def;
             _state = Engine.CreateInitialState(def);
+            Spawner?.SyncToState(_def, Rendered);
         }
 
         public List<LegalMove> LegalMoves()
@@ -41,7 +61,7 @@ namespace Livay.Runtime.Presentation
         public GameState Apply(Command cmd)
         {
             _state = Engine.ApplyCommand(_def, _state, cmd);
-            Spawner?.SyncToState(_def, _state);
+            Spawner?.SyncToState(_def, Rendered);
             return _state;
         }
 
