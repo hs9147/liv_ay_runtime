@@ -33,7 +33,14 @@ sysinfo.txt
 # macOS
 .DS_Store
 
-/Packages/com.ivanmurak.unity-mcp/*
+# Unity MCP, if it is installed as a local package rather than from the registry
+# (from the registry it lives in Library/, already ignored above). The real id is
+# com.ivanmurzak.unity.mcp, and the vendor ships one extension package per feature
+# — terrain, tilemap, timeline, navigation, animation … — so this matches the whole
+# family rather than a single id that stops matching when another is added. The
+# prefix is deliberately loose: a rule that misses by one letter silently commits
+# the 18MB of NuGet payload it was written to keep out.
+/Packages/com.ivanmur*/
 /.claude/
 
 # Unity MCP 플러그인이 자동 설치하는 NuGet 의존성 (18MB).
