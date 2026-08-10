@@ -38,7 +38,7 @@ namespace Livay.Runtime
         /// An ECMAScript "array index": the canonical decimal form of an integer in
         /// [0, 2^32-2]. "10" qualifies, "01" and "4294967295" do not — getting this
         /// wrong would trade one ordering bug for another.
-        internal static bool IsArrayIndex(string key, out uint index)
+        public static bool IsArrayIndex(string key, out uint index)
         {
             index = 0;
             if (string.IsNullOrEmpty(key) || key.Length > 10) return false;
