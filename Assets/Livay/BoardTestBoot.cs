@@ -25,8 +25,9 @@ public class BoardTestBoot : MonoBehaviour
 {
     public PieceKindMap KindMap;
 
-    [Tooltip("Fixture id under liv_ay_contract/fixtures. Needs a board to show anything: " +
-             "chess, well-gonu, checkers, janggi, tic-tac-toe …")]
+    [Tooltip("Fixture id under liv_ay_contract/fixtures. Board games (chess, checkers, " +
+             "janggi, well-gonu) show pieces; boardless ones (splendor-mini — the Phase 3b " +
+             "DoD) are played entirely from the readout panel.")]
     public string Fixture = "chess";
 
     [Tooltip("Seconds between replayed commands.")]
@@ -82,7 +83,16 @@ public class BoardTestBoot : MonoBehaviour
         input.Controller = ctrl;
         input.Highlights = hl;
 
-        Debug.Log("[Boot] S4 ready — click a piece then click a yellow disc to move.");
+        // S6 — a boardless game has nothing to raycast, so the readout is the whole
+        // interface for it. Shown for every game: on a board it is a scoreboard, and
+        // for splendor it is the game.
+        var readoutGo = new GameObject("TableReadout");
+        var readout = readoutGo.AddComponent<TableReadoutView>();
+        readout.Controller = ctrl;
+
+        Debug.Log(def.Board == null
+            ? "[Boot] S6 ready — no board; play from the readout buttons."
+            : "[Boot] S4 ready — click a piece then click a yellow disc to move.");
     }
 
     /// Every on-board piece must stand where the layout puts its node. The expected

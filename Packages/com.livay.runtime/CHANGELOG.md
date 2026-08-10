@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- `TableReadout` — 보드 없는 게임이 화면에 보여야 할 것(시장·자원·점수·손패)을
+  **데이터로** 만든다. UnityEngine 의존이 없어 에디터 밖에서 검증된다.
+- `TableReadout.ToCommand` — `LegalMove` → `Command`. 둘은 이름이 대부분 같지만
+  **같지 않다**: 말을 움직이는 세 규칙(`step`·`jump-capture`·`slide-adjacent-empty`)이
+  전부 하나의 `"move"` 커맨드로 실려야 한다. 규칙 이름을 그대로 넘기면 대부분의
+  게임에서 동작하다가 나머지에서 `UNKNOWN_COMMAND`로 죽는다.
+- `TableReadoutView` — 그 판독을 그리고 합법수를 버튼으로 낸다. 버튼은 전부
+  `Engine.LegalMoves`에서 오며 UI가 무엇이 가능한지 판단하지 않는다 (B2).
+- 부트 스크립트가 보드 유무와 무관하게 판독 패널을 붙인다 — 보드 게임에서는
+  점수판, 스플렌더에서는 그것이 게임 전부다.
+
 ### Fixed
 
 - **연출 레이어가 숨은 정보를 그렸다.** `PieceSpawner`가 원본 `GameState`를 받아

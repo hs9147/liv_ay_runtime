@@ -147,6 +147,11 @@ Raycast → 말 선택 → `LegalMoves()`로 목적지 하이라이트 → 드�
 ### S6 — DoD
 사양 Phase 3b: **스플렌더가 Unity에서 구동.** 픽스처는 `splendor-mini`, `splendor-shuffled`.
 
+스플렌더는 **보드가 없다** — 계약 픽스처 51개 중 18개가 그렇다. S2~S4는 노드 위의 말을
+그리므로 이런 게임에서는 빈 화면이 나온다. `TableReadout`(데이터) + `TableReadoutView`
+(그리기 + 합법수 버튼)가 그 구멍을 메운다. `BoardTestBoot`의 `Fixture`를
+`splendor-mini`로 두면 판독 패널만으로 한 판이 진행된다.
+
 ---
 
 ## 5. 이 코드베이스 특유의 함정
