@@ -1,12 +1,22 @@
-// S2/S3/S4 boot script.
+// S2/S3/S4 boot script, driven by the contract's own fixtures.
 //
-// S2: spawns pieces at correct board positions.
-// S3: verifies SyncToState positions across a 3-step replay, then logs result.
-// S4: wires InputController + HighlightManager for manual click-click play.
+// It used to run a definition hand-written into this file and check three
+// hand-written positions. That proves the renderer agrees with whoever typed the
+// expectations. Reading the fixture instead makes the contract the authority:
+// the same definitions and command sequences the conformance suite replays are
+// what appears on screen, so a fixture change moves the picture too, and the
+// expected position of every piece is derived from BoardLayout rather than typed
+// in.
 //
-// Wire up: add to root GameObject, assign PieceKindMap from Assets/Livay/PieceKindMap.asset.
+// Wire up: add to a root GameObject, assign PieceKindMap from
+// Assets/Livay/PieceKindMap.asset, and check the console.
+//
+// Requires liv_ay_contract checked out beside this project, or LIVAY_FIXTURES
+// pointing at its fixtures directory. Without it the scene reports that and
+// stops — it does not fall back to something that merely looks like it worked.
 
 using System.Collections;
+using System.IO;
 using UnityEngine;
 using Livay.Runtime;
 using Livay.Runtime.Presentation;
@@ -15,11 +25,29 @@ public class BoardTestBoot : MonoBehaviour
 {
     public PieceKindMap KindMap;
 
+    [Tooltip("Fixture id under liv_ay_contract/fixtures. Needs a board to show anything: " +
+             "chess, well-gonu, checkers, janggi, tic-tac-toe …")]
+    public string Fixture = "chess";
+
+    [Tooltip("Seconds between replayed commands.")]
+    public float StepDelay = 0.35f;
+
     IEnumerator Start()
     {
-        var def = DefinitionLoader.Assert(StepGameDef());
+        var fixtures = ConformanceRunner.FindFixtures(Directory.GetCurrentDirectory());
+        if (string.IsNullOrEmpty(fixtures))
+        {
+            Debug.LogError("[Boot] no fixtures — check out liv_ay_contract beside this project " +
+                           "or set LIVAY_FIXTURES.");
+            yield break;
+        }
 
-        // S2 — spawn
+        var dir = Path.Combine(fixtures, Fixture);
+        var def = DefinitionLoader.Assert(File.ReadAllText(Path.Combine(dir, "definition.json")));
+        var replay = LivayJson.Parse<ReplayFile>(File.ReadAllText(Path.Combine(dir, "replay.json")));
+        Debug.Log("[Boot] " + Fixture + ": " + replay.Commands.Count + " recorded commands");
+
+        // S2 — spawn the fixture's opening position.
         var spawnerGo = new GameObject("PieceSpawner");
         var spawner = spawnerGo.AddComponent<PieceSpawner>();
         spawner.KindMap = KindMap;
@@ -27,31 +55,24 @@ public class BoardTestBoot : MonoBehaviour
         yield return StartCoroutine(spawner.SpawnInitial(def, Engine.CreateInitialState(def)));
         Debug.Log("[Boot] S2 spawn done. Children: " + spawnerGo.transform.childCount);
 
-        // S3 — controller + position verification
+        // S3 — replay the recorded commands, checking the board after each one.
         var ctrlGo = new GameObject("GameController");
         var ctrl = ctrlGo.AddComponent<GameController>();
         ctrl.Spawner = spawner;
         ctrl.Init(def);
 
-        VerifyPos(spawnerGo, "wp0", 0, 0, "initial");
+        var faults = VerifyBoard(def, ctrl, spawnerGo, "initial");
+        for (var i = 0; i < replay.Commands.Count; i++)
+        {
+            ctrl.Apply(replay.Commands[i]);
+            yield return new WaitForSeconds(StepDelay);
+            faults += VerifyBoard(def, ctrl, spawnerGo, "after command " + (i + 1));
+        }
+        Debug.Log("[Boot] S3 replay complete — status " + ctrl.State.Status +
+                  ", winner " + (ctrl.State.Winner ?? "none") + ", misplaced " + faults);
 
-        ctrl.Apply(new Command { Type = "move", Piece = "wp0", To = "r1c0" });
-        yield return new WaitForSeconds(0.1f);
-        VerifyPos(spawnerGo, "wp0", 0, 1, "after step 1");
-
-        ctrl.Apply(new Command { Type = "move", Piece = "bp0", To = "r2c3" });
-        yield return new WaitForSeconds(0.1f);
-        VerifyPos(spawnerGo, "bp0", 3, 2, "after step 2");
-
-        ctrl.Apply(new Command { Type = "move", Piece = "wp0", To = "r2c0" });
-        yield return new WaitForSeconds(0.1f);
-        VerifyPos(spawnerGo, "wp0", 0, 2, "after step 3");
-
-        Debug.Log("[Boot] S3 verification complete. Status: " + ctrl.State.Status);
-
-        // S4 — reset to initial positions, wire input
+        // S4 — back to the opening, then hand the board to the mouse.
         ctrl.Init(def);
-        spawner.SyncToState(def, ctrl.State);
 
         var hlGo = new GameObject("HighlightManager");
         var hl = hlGo.AddComponent<HighlightManager>();
@@ -64,43 +85,45 @@ public class BoardTestBoot : MonoBehaviour
         Debug.Log("[Boot] S4 ready — click a piece then click a yellow disc to move.");
     }
 
-    static void VerifyPos(GameObject spawnerGo, string pieceId, float ex, float ez, string label)
+    /// Every on-board piece must stand where the layout puts its node. The expected
+    /// position comes from the same module the spawner uses, so this catches a
+    /// renderer that stopped following state — not a typo in a hand-written table.
+    static int VerifyBoard(GameDefinition def, GameController ctrl, GameObject spawnerGo, string label)
     {
-        // Addressables path names the GO just pieceId; fallback path uses "pieceId [kind]".
-        Transform child = spawnerGo.transform.Find(pieceId);
-        if (child == null)
+        var layout = BoardLayout.Compute(def, ctrl.State, ctrl.Spawner.CellSize);
+        var faults = 0;
+        foreach (var entry in ctrl.Rendered.Pieces)
         {
-            // Try prefix scan for fallback naming convention.
-            foreach (Transform t in spawnerGo.transform)
-                if (t.name.StartsWith(pieceId + " [")) { child = t; break; }
+            if (entry.Value == null) continue;               // in reserve, nothing drawn
+            Vector2 expected;
+            if (!layout.TryGetValue(entry.Value, out expected)) continue;   // boardless game
+            var child = Find(spawnerGo, entry.Key);
+            if (child == null)
+            {
+                Debug.LogWarning("[Boot] " + label + ": " + entry.Key + " missing");
+                faults++;
+                continue;
+            }
+            var pos = child.position;
+            if (Mathf.Abs(pos.x - expected.x) > 0.01f || Mathf.Abs(pos.z - expected.y) > 0.01f)
+            {
+                Debug.LogWarning("[Boot] " + label + ": " + entry.Key + " at (" + pos.x + "," + pos.z +
+                                 ") expected (" + expected.x + "," + expected.y + ")");
+                faults++;
+            }
         }
-        if (child == null) { Debug.LogWarning("[Boot] " + label + ": " + pieceId + " not found"); return; }
-        var pos = child.position;
-        bool ok = Mathf.Abs(pos.x - ex) < 0.01f && Mathf.Abs(pos.z - ez) < 0.01f;
-        Debug.Log("[Boot] " + label + ": " + pieceId + " at (x=" + pos.x + ",z=" + pos.z + ") expect (" + ex + "," + ez + ") " + (ok ? "OK" : "FAIL"));
+        return faults;
     }
 
-    // 4×4 squareGrid. Both pawns can move in either row direction.
-    static string StepGameDef()
+    static Transform Find(GameObject spawnerGo, string pieceId)
     {
-        return @"{
-  ""schemaVersion"": ""1.1.0"",
-  ""id"": ""step-test"",
-  ""metadata"": { ""name"": { ""ko"": ""이동 테스트"" } },
-  ""board"": { ""type"": ""squareGrid"", ""width"": 4, ""height"": 4 },
-  ""players"": [""white"", ""black""],
-  ""turn"": { ""order"": [""white"", ""black""], ""mode"": ""sequential"" },
-  ""pieces"": [
-    { ""id"": ""wp0"", ""owner"": ""white"", ""node"": ""r0c0"", ""kind"": ""pawn"" },
-    { ""id"": ""bp0"", ""owner"": ""black"", ""node"": ""r3c3"", ""kind"": ""pawn"" }
-  ],
-  ""moves"": [
-    { ""id"": ""advance"", ""rule"": ""step"",
-      ""params"": { ""vectors"": [[0,1],[0,-1]], ""target"": ""move-or-capture"" } }
-  ],
-  ""winConditions"": [
-    { ""primitive"": ""noLegalMoves"", ""subject"": ""active"", ""outcome"": ""activeLoses"" }
-  ]
-}";
+        // Addressables names the object just pieceId; the fallback path uses "pieceId [kind]".
+        var child = spawnerGo.transform.Find(pieceId);
+        if (child != null) return child;
+        foreach (Transform t in spawnerGo.transform)
+        {
+            if (t.name.StartsWith(pieceId + " [")) return t;
+        }
+        return null;
     }
 }
