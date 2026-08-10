@@ -174,10 +174,10 @@ Raycast → 말 선택 → `LegalMoves()`로 목적지 하이라이트 → 드�
 작업 중 수시로:
 
 ```
-Test Runner → EditMode → Livay.Runtime.Tests   (11개)
+Test Runner → EditMode → Livay.Runtime.Tests   (30개)
 ```
 
-**11개가 회색(Ignore)이면 통과가 아니다** — `liv_ay_contract`를 못 찾은 것이다.
+**회색(Ignore)이면 통과가 아니다** — `liv_ay_contract`를 못 찾은 것이다.
 이 저장소와 나란히 체크아웃하거나 `LIVAY_FIXTURES`를 걸어라.
 
 Unity 없이 돌리려면 (CI·빠른 확인):

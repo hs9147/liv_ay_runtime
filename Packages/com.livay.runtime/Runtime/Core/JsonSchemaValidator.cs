@@ -264,7 +264,7 @@ namespace Livay.Runtime
         /// split the dual implementation exists to prevent.
         ///
         /// Only a `$` that is unescaped and outside a character class is an anchor.
-        public static string EndAnchored(string pattern)
+        internal static string EndAnchored(string pattern)
         {
             var rewritten = new System.Text.StringBuilder(pattern.Length + 4);
             var inClass = false;

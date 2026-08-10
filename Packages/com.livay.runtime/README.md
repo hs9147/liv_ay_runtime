@@ -95,6 +95,30 @@ mcs -langversion:7.2 -out:conformance.exe -r:Newtonsoft.Json.dll \
 LIVAY_FIXTURES=../liv_ay_contract/fixtures mono conformance.exe
 ```
 
+### 테스트는 어셈블리를 나눠서 빌드해야 한다
+
+위 명령은 소스를 **한 어셈블리로** 묶는다. 정합성 확인에는 충분하지만, 그러면
+`internal` 접근과 asmdef 참조 누락 같은 **어셈블리 경계 문제가 보이지 않는다.**
+실제로 그 사각지대에서 두 번 깨졌다 — `precompiledReferences`에 Newtonsoft를
+빠뜨린 것, 그리고 테스트가 `internal` 헬퍼를 호출한 것. 둘 다 에디터에서야 드러났다.
+
+Unity와 같은 경계로 빌드하려면:
+
+```sh
+mcs -langversion:7.2 -target:library -out:Livay.Runtime.dll -r:Newtonsoft.Json.dll \
+    $P/Runtime/Core/*.cs $P/Runtime/Core/Schema/*.cs
+mcs -langversion:7.2 -target:library -out:Livay.Runtime.Conformance.dll \
+    -r:Newtonsoft.Json.dll -r:Livay.Runtime.dll $P/Runtime/Conformance/*.cs
+mcs -langversion:7.2 -out:Livay.Runtime.Tests.exe -r:Newtonsoft.Json.dll \
+    -r:Livay.Runtime.dll -r:Livay.Runtime.Conformance.dll \
+    -r:nunit.framework.dll -r:nunitlite.dll \
+    $P/Tests/Editor/ConformanceTests.cs $P/Tests/Editor/LoaderTests.cs \
+    $P/Tests/Editor/PortParityTests.cs Runner.cs
+```
+
+`LayoutTests`는 `BoardLayout`을 통해 UnityEngine에 의존하므로 여기 들어가지 않는다 —
+에디터에서만 돈다.
+
 ```
 Golden Replay conformance — protocol 1.0.0
   fixtures 51, replays 50, commands 401
