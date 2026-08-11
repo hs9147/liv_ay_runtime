@@ -178,7 +178,7 @@ Raycast → 말 선택 → `LegalMoves()`로 목적지 하이라이트 → 드�
 작업 중 수시로:
 
 ```
-Test Runner → EditMode → Livay.Runtime.Tests   (34개)
+Test Runner → EditMode → Livay.Runtime.Tests   (39개)
 ```
 
 **회색(Ignore)이면 통과가 아니다** — `liv_ay_contract`를 못 찾은 것이다.
