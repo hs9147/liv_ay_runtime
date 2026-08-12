@@ -52,9 +52,12 @@ namespace Livay.Runtime.Presentation
             Spawner?.SyncToState(_def, Rendered);
         }
 
+        /// What a UI may offer now — not just the active player's moves. See
+        /// TableReadout.PlayableMoves: a vote game leaves the active list empty while
+        /// other players still owe commands, and a UI driven by that shows a stuck game.
         public List<LegalMove> LegalMoves()
         {
-            return Engine.LegalMoves(_def, _state);
+            return TableReadout.PlayableMoves(_def, _state);
         }
 
         // Applies cmd and syncs the spawner. Throws EngineError on illegal input.

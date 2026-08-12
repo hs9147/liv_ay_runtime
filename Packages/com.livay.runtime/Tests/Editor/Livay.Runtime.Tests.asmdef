@@ -5,6 +5,7 @@
     "Livay.Runtime",
     "Livay.Runtime.Conformance",
     "Livay.Runtime.Presentation",
+    "Livay.Runtime.Package",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],
