@@ -7,23 +7,26 @@
 // It does NOT authenticate. The endpoint requires a signed-in user, and whichever
 // shell embeds this SDK already has that token — a rules-engine package minting
 // its own credentials would be a second identity to keep in sync with the app's.
+//
+// Not a MonoBehaviour: both settings come from the app's auth session at run time
+// (an ID token expires in an hour, so typing one into the inspector is not a thing
+// anyone can do), and Fetch is a coroutine any MonoBehaviour can run.
 
 using System;
 using System.Collections;
-using UnityEngine;
 using UnityEngine.Networking;
 
 namespace Livay.Runtime.Package
 {
-    public class GamePackageClient : MonoBehaviour
+    public class GamePackageClient
     {
-        [Tooltip("Backend app-api root, e.g. https://<host>. No trailing path.")]
+        /// Backend app-api root, e.g. https://&lt;host&gt;. No trailing path.
         public string BaseUrl;
 
-        [Tooltip("Firebase ID token of the signed-in user. Set by the embedding app.")]
+        /// Firebase ID token of the signed-in user.
         public string AuthToken;
 
-        [Tooltip("Seconds before a fetch is abandoned.")]
+        /// Seconds before a fetch is abandoned.
         public int TimeoutSeconds = 20;
 
         /// Fetch a package and load its definition.
