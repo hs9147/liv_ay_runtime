@@ -4,7 +4,10 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Livay/Scenes/Bootstrap.unity
+    guid: 091b3ee514064472caff26462d842481
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 2ca2f12f7fb4746fe98086187917977a, type: 2}
   m_UseUCBPForAssetBundles: 0
