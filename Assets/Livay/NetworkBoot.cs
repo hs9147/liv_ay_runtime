@@ -5,8 +5,9 @@
 // backend for a PUBLISHED package, so the game came from an author through
 // Studio rather than from this repository.
 //
-// Wire up: add to a root GameObject, fill in BaseUrl / GameId / AuthToken, assign
-// PieceKindMap, press play. Board games get pieces on nodes; boardless ones (the
+// Wire up: add to a root GameObject, fill in BaseUrl / GameId / AuthToken, press play.
+// The KindMap is loaded from Addressables at livay/kindmap/{GameId}.
+// Board games get pieces on nodes; boardless ones (the
 // Phase 3b DoD) get the readout panel and are played from its buttons.
 //
 // Version 0 asks for the latest. A saved game or a replay must pass the version it
@@ -32,8 +33,6 @@ public class NetworkBoot : MonoBehaviour
 
     [Tooltip("Firebase ID token of the signed-in user. The endpoint requires one.")]
     public string AuthToken;
-
-    public PieceKindMap KindMap;
 
     [Tooltip("Whose eyes to draw through. Empty = show everything — correct only for " +
              "hotseat play on one screen, and wrong for any game with hidden information.")]
@@ -65,7 +64,7 @@ public class NetworkBoot : MonoBehaviour
         var spawnerGo = new GameObject("PieceSpawner");
         spawnerGo.transform.SetParent(transform);
         var spawner = spawnerGo.AddComponent<PieceSpawner>();
-        spawner.KindMap = KindMap;
+        spawner.KindMapAddress = "livay/kindmap/" + GameId;
         yield return StartCoroutine(spawner.SpawnInitial(def, Engine.CreateInitialState(def)));
 
         var ctrlGo = new GameObject("GameController");
