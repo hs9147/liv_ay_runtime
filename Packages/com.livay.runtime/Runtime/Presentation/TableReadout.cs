@@ -93,26 +93,13 @@ namespace Livay.Runtime.Presentation
             return string.Join("\n", lines.ToArray());
         }
 
-        /// The moves a UI may offer right now.
-        ///
-        /// `Engine.LegalMoves` enumerates the ACTIVE player only. In a simultaneous-vote
-        /// game (avalon, mafia) the other voters still owe a command after the first one
-        /// votes, and that list goes empty while the round is still open — a readout
-        /// driven by it shows "0 legal move(s)" and the game looks stuck with no way
-        /// forward. It is not stuck; it is waiting for players it did not ask.
-        ///
-        /// Enumerating everyone unconditionally is wrong the other way: `LegalMovesFor`
-        /// answers "if it were their turn", so on white's move it hands back black's
-        /// moves and the engine rejects the first one played. So this falls back only
-        /// when the active list is empty.
+        /// The moves a UI may offer right now — see `Engine.PlayableMoves`, which is
+        /// where the rule lives. Kept as a name here because the readout and its tests
+        /// were written against it, and because a UI author looking for "what do I put
+        /// on the screen" reads this file, not the engine.
         public static List<LegalMove> PlayableMoves(GameDefinition def, GameState state)
         {
-            var active = Engine.LegalMoves(def, state);
-            if (active.Count > 0) return active;
-
-            var everyone = new List<LegalMove>();
-            foreach (var player in def.Players) everyone.AddRange(Engine.LegalMovesFor(def, state, player));
-            return everyone;
+            return Engine.PlayableMoves(def, state);
         }
 
         /// Turn a legal move into the command that performs it.

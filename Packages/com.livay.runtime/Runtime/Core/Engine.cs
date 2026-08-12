@@ -223,6 +223,27 @@ namespace Livay.Runtime
             return LegalMovesFor(def, state, ActivePlayer(def, state));
         }
 
+        /// Everything that may be submitted right now, by anyone — the port of the
+        /// reference's `playableMoves`.
+        ///
+        /// `LegalMoves` answers for the ACTIVE player, which is the whole answer in a
+        /// sequential game and not the whole answer during a simultaneous round: once the
+        /// first voter has voted it goes empty with the round still open, and a UI driven
+        /// off it shows a stuck game for most of a hidden-role game's length.
+        ///
+        /// Asking every player unconditionally is wrong the other way — `LegalMovesFor`
+        /// means "if it were their turn", so on white's move it returns black's and the
+        /// engine refuses the first one played.
+        public static List<LegalMove> PlayableMoves(GameDefinition def, GameState state)
+        {
+            var active = LegalMoves(def, state);
+            if (active.Count > 0) return active;
+
+            var everyone = new List<LegalMove>();
+            foreach (var player in def.Players) everyone.AddRange(LegalMovesFor(def, state, player));
+            return everyone;
+        }
+
         /// Ordinal comparison — the reference compares strings by UTF-16 code unit, and a
         /// culture-aware compare would reorder move lists between machines.
         private static int Cmp(string a, string b)
