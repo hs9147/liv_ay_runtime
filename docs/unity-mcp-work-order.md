@@ -27,7 +27,7 @@
 |---|---|---|
 | S-A 에디터 회귀 | ✅ | EditMode **45/45**, 에디터 직접 실행 (`8a9b68d`). 같은 커밋에 Unity가 생성한 `.meta`가 들어와 새 어셈블리 `Livay.Runtime.Package`가 실제로 임포트됐음이 확인된다. |
 | S-B 투표 게임 화면 | ✅ | `avalon-mini`·`mafia-mini` 0버튼 구간 없음, `chess`에 상대 말 혼입 없음 (`8a9b68d`). |
-| S-C NetworkBoot 실 fetch | ⏭ | 미실시. 배포 환경이 없으면 건너뛰라는 지시대로. **실제 HTTP는 여전히 한 번도 안 돌았다.** |
+| S-C NetworkBoot 실 fetch | ⏭ | 1차에서는 미실시(배포 환경 없음). **백엔드 Cloud Run 배포가 끝났으므로 이제 막힘이 없다** — 2차에서 F2와 함께 한다. 실제 HTTP는 아직 한 번도 안 돌았다. |
 | S-D 에셋 맵 로드 | ⚠️ | 커밋됐으나 **실제로는 항상 실패 경로로 떨어진다** — 아래 F1. |
 | S-E UaaL 브리지 | ▶ | `GameBridge` + iOS/Android 플러그인 + `Bootstrap` 씬 착수 (`0ac8a8d`·`59778c7`·`0d57d8f`). |
 
@@ -55,7 +55,12 @@
 - **검증:** ① 게임별 맵이 있는 id → 그 프리팹이 선다 ② 없는 id → 기본 맵이 선다
   ③ 카탈로그를 비운 상태 → 더미 캡슐 + 경고. 세 경우 각각 스크린샷.
 
-### F2. 거절 사유가 30초 타임아웃으로 뭉개진다
+### F2. 거절 사유가 30초 타임아웃으로 뭉개진다 *(S-C를 겸한다)*
+
+백엔드가 Cloud Run에 올라갔으므로 실 fetch를 여기서 같이 한다. **제일 먼저 확인할 것은
+배포본이 이 라우트를 실제로 들고 있는가**이다(DEV_SETUP §7-7의 curl 세 줄). 낡은 리비전이
+404를 주면 Unity 쪽에서는 "게임이 안 뜬다"와 구분되지 않는다.
+
 
 `NetworkBoot`는 실패 사유를 `Debug.LogError`로만 남기고 밖으로 내보내지 않는다
 (`Assets/Livay/NetworkBoot.cs:57`). `GameBridge`는 `IsInitialised`를 폴링하다 30초 뒤
@@ -67,7 +72,8 @@
 - `GameBridge`는 그 사유를 그대로 `{"type":"error"}`에 싣는다. 타임아웃은 **정말로
   응답이 없을 때만** 쓴다.
 - **검증:** 없는 `GameId` / 남의 비공개 게임 / 토큰 없음 → 각각 30초를 기다리지 않고
-  서로 다른 사유가 즉시 나오는지. (백엔드가 필요하다 — F2는 S-C와 함께 한다.)
+  서로 다른 사유가 즉시 나오는지. 배포된 app-api를 그대로 쓴다 — 절차는
+  `liv_ay_backend/docs/DEV_SETUP.md` §7-7.
 
 ### F3. 이벤트 JSON을 문자열 접합으로 만든다
 
@@ -83,9 +89,6 @@
 
 ## 3차 — F1~F3 다음
 
-- **S-C**: NetworkBoot 실 fetch. 발행은 studio-api, 수신은 app-api라 **두 프로세스가 필요하다** —
-  구동 절차·Pro 게이트·거절 경로 표는 `liv_ay_backend/docs/DEV_SETUP.md` §7에 있다.
-  **Firebase는 ADC만 쓴다**(서비스 계정 키 파일 금지). F2 검증과 같이 하면 한 번에 된다.
 - **S-E 나머지**: Flutter 호스트 쪽 임베드. universe 앱의 게임 섹션은 지금 목록까지이고
   화면도 그렇게 말하고 있다.
 - **원격 카탈로그**(`Addressables.LoadContentCatalogAsync`): F1이 로컬 그룹으로 도는 것을
