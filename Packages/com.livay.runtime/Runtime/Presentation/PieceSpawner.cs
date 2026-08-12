@@ -23,6 +23,12 @@ namespace Livay.Runtime.Presentation
     {
         public PieceKindMap KindMap;
 
+        // Address convention: livay/kindmap/{gameId}
+        // NetworkBoot sets this before SpawnInitial; BoardTestBoot uses the inspector KindMap.
+        [Tooltip("Addressables address of the PieceKindMap for this game. " +
+                 "Leave blank to use the inspector KindMap field.")]
+        public string KindMapAddress;
+
         [Tooltip("World-space units between adjacent board cells.")]
         public float CellSize = 1f;
 
@@ -32,6 +38,8 @@ namespace Livay.Runtime.Presentation
         // Addressables handles kept for proper release on destroy.
         readonly List<AsyncOperationHandle<GameObject>> _handles =
             new List<AsyncOperationHandle<GameObject>>();
+
+        AsyncOperationHandle<PieceKindMap> _kindMapHandle;
 
         // ------------------------------------------------------------------
         // S2: Initial spawn
@@ -43,6 +51,21 @@ namespace Livay.Runtime.Presentation
         public IEnumerator SpawnInitial(GameDefinition def, GameState state)
         {
             if (def.Pieces == null) yield break;
+
+            if (KindMap == null && !string.IsNullOrEmpty(KindMapAddress))
+            {
+                _kindMapHandle = Addressables.LoadAssetAsync<PieceKindMap>(KindMapAddress);
+                yield return _kindMapHandle;
+                if (_kindMapHandle.Status == AsyncOperationStatus.Succeeded)
+                    KindMap = _kindMapHandle.Result;
+                else
+                {
+                    Debug.LogWarning("[PieceSpawner] KindMap load failed for '" + KindMapAddress +
+                                     "'; spawning dummy capsules (U6).");
+                    Addressables.Release(_kindMapHandle);
+                    _kindMapHandle = default;
+                }
+            }
 
             var layout = BoardLayout.Compute(def, state, CellSize);
 
@@ -154,6 +177,7 @@ namespace Livay.Runtime.Presentation
             foreach (var h in _handles)
                 if (h.IsValid()) Addressables.Release(h);
             _handles.Clear();
+            if (_kindMapHandle.IsValid()) Addressables.Release(_kindMapHandle);
         }
     }
 }
