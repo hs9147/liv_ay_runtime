@@ -26,9 +26,14 @@ sysinfo.txt
 .idea/
 .vscode/
 
-# NuGet / Plugins — restored by the package manager on every open
-/Assets/Plugins/
+# NuGet / Plugins — restored by the package manager on every open.
+# Use /* (not trailing /) so that sub-directories can be negated below.
+/Assets/Plugins/*
 /Assets/Plugins.meta
+
+# UaaL native bridge plugins — hand-authored, not NuGet-restored.
+!/Assets/Plugins/iOS
+!/Assets/Plugins/Android
 
 # macOS
 .DS_Store
@@ -42,11 +47,6 @@ sysinfo.txt
 # the 18MB of NuGet payload it was written to keep out.
 /Packages/com.ivanmur*/
 /.claude/
-
-# Unity MCP 플러그인이 자동 설치하는 NuGet 의존성 (18MB).
-# 버전은 Packages/manifest.json에 고정돼 있으므로 재설치하면 동일하게 복원된다.
-/Assets/Plugins/
-/Assets/Plugins.meta
 
 # Local conformance runs (the harness is compiled ad hoc; nothing built is committed)
 /*.exe
