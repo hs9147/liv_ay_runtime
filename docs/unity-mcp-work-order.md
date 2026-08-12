@@ -83,9 +83,9 @@
 
 ## 3차 — F1~F3 다음
 
-- **S-C**: NetworkBoot 실 fetch. 백엔드 app-api를 띄우고 Studio에서 발행 → 공개 전환 →
-  씬에서 받아 뜨는지. **Firebase는 ADC만 쓴다** — 서비스 계정 키 파일을 만들지도 받지도
-  마라(로컬은 `gcloud auth application-default login`). F2의 검증과 같이 하면 한 번에 된다.
+- **S-C**: NetworkBoot 실 fetch. 발행은 studio-api, 수신은 app-api라 **두 프로세스가 필요하다** —
+  구동 절차·Pro 게이트·거절 경로 표는 `liv_ay_backend/docs/DEV_SETUP.md` §7에 있다.
+  **Firebase는 ADC만 쓴다**(서비스 계정 키 파일 금지). F2 검증과 같이 하면 한 번에 된다.
 - **S-E 나머지**: Flutter 호스트 쪽 임베드. universe 앱의 게임 섹션은 지금 목록까지이고
   화면도 그렇게 말하고 있다.
 - **원격 카탈로그**(`Addressables.LoadContentCatalogAsync`): F1이 로컬 그룹으로 도는 것을
