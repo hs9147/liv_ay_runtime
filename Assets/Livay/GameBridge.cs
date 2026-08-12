@@ -18,6 +18,7 @@
 // Only one game runs at a time — LaunchGame while a game is running replaces it.
 
 using System.Collections;
+using Newtonsoft.Json;
 using UnityEngine;
 using Livay.Runtime.Presentation;
 
@@ -37,16 +38,16 @@ public class GameBridge : MonoBehaviour
             Destroy(_bootGo);
 
         LaunchParams p;
-        try { p = JsonUtility.FromJson<LaunchParams>(json); }
+        try { p = JsonConvert.DeserializeObject<LaunchParams>(json); }
         catch (System.Exception e)
         {
-            SendToFlutter("{\"type\":\"error\",\"message\":\"bad json: " + e.Message + "\"}");
+            SendToFlutter(MakeEvent("error", "bad json: " + e.Message));
             return;
         }
 
         if (string.IsNullOrEmpty(p.gameId) || string.IsNullOrEmpty(p.baseUrl))
         {
-            SendToFlutter("{\"type\":\"error\",\"message\":\"gameId and baseUrl are required\"}");
+            SendToFlutter(MakeEvent("error", "gameId and baseUrl are required"));
             return;
         }
 
@@ -68,7 +69,7 @@ public class GameBridge : MonoBehaviour
             Destroy(_bootGo);
             _bootGo = null;
         }
-        SendToFlutter("{\"type\":\"quit\",\"message\":\"\"}");
+        SendToFlutter(MakeEvent("quit", ""));
     }
 
     // ---------------------------------------------------------------
@@ -95,8 +96,11 @@ public class GameBridge : MonoBehaviour
 
     IEnumerator WaitForReady(NetworkBoot boot)
     {
-        // NetworkBoot.Start() is a coroutine; wait until it logs ready or fails.
-        // We detect completion by polling IsInitialised on the GameController.
+        // Capture NetworkBoot failures immediately so the caller gets a real reason
+        // rather than a 30-second timeout. OnFailure fires before Start() yields.
+        string failureReason = null;
+        boot.OnFailure = reason => { failureReason = reason; };
+
         float timeout = 30f;
         float elapsed = 0f;
         GameController ctrl = null;
@@ -107,18 +111,27 @@ public class GameBridge : MonoBehaviour
             elapsed += Time.deltaTime;
             if (_bootGo == null) yield break; // QuitGame was called
 
+            if (failureReason != null)
+            {
+                SendToFlutter(MakeEvent("error", failureReason));
+                yield break;
+            }
+
             if (ctrl == null)
                 ctrl = _bootGo.GetComponentInChildren<GameController>();
 
             if (ctrl != null && ctrl.IsInitialised)
             {
-                SendToFlutter("{\"type\":\"ready\",\"message\":\"" + ctrl.Def?.Id + "\"}");
+                SendToFlutter(MakeEvent("ready", ctrl.Def?.Id ?? ""));
                 yield break;
             }
         }
 
-        SendToFlutter("{\"type\":\"error\",\"message\":\"timeout waiting for game\"}");
+        SendToFlutter(MakeEvent("error", "timeout waiting for game"));
     }
+
+    static string MakeEvent(string type, string message) =>
+        JsonConvert.SerializeObject(new { type, message });
 
     [System.Serializable]
     struct LaunchParams

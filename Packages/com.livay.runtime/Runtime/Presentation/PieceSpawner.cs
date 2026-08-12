@@ -57,13 +57,35 @@ namespace Livay.Runtime.Presentation
                 _kindMapHandle = Addressables.LoadAssetAsync<PieceKindMap>(KindMapAddress);
                 yield return _kindMapHandle;
                 if (_kindMapHandle.Status == AsyncOperationStatus.Succeeded)
+                {
                     KindMap = _kindMapHandle.Result;
+                }
                 else
                 {
-                    Debug.LogWarning("[PieceSpawner] KindMap load failed for '" + KindMapAddress +
-                                     "'; spawning dummy capsules (U6).");
                     Addressables.Release(_kindMapHandle);
                     _kindMapHandle = default;
+
+                    const string defaultAddress = "livay/kindmap/default";
+                    if (KindMapAddress != defaultAddress)
+                    {
+                        Debug.LogWarning("[PieceSpawner] KindMap not found for '" + KindMapAddress +
+                                         "'; falling back to '" + defaultAddress + "'.");
+                        _kindMapHandle = Addressables.LoadAssetAsync<PieceKindMap>(defaultAddress);
+                        yield return _kindMapHandle;
+                        if (_kindMapHandle.Status == AsyncOperationStatus.Succeeded)
+                            KindMap = _kindMapHandle.Result;
+                        else
+                        {
+                            Debug.LogWarning("[PieceSpawner] Default KindMap also failed; spawning dummy capsules (U6).");
+                            Addressables.Release(_kindMapHandle);
+                            _kindMapHandle = default;
+                        }
+                    }
+                    else
+                    {
+                        Debug.LogWarning("[PieceSpawner] KindMap load failed for '" + KindMapAddress +
+                                         "'; spawning dummy capsules (U6).");
+                    }
                 }
             }
 

@@ -38,6 +38,10 @@ public class NetworkBoot : MonoBehaviour
              "hotseat play on one screen, and wrong for any game with hidden information.")]
     public string Viewer;
 
+    // Invoked immediately when the fetch fails, before yielding. GameBridge registers
+    // this so it can forward the reason without waiting for the 30-second timeout.
+    public System.Action<string> OnFailure;
+
     IEnumerator Start()
     {
         var client = new GamePackageClient { BaseUrl = BaseUrl, AuthToken = AuthToken };
@@ -54,7 +58,9 @@ public class NetworkBoot : MonoBehaviour
         {
             // Stopping here is the point. A boot that carried on with a placeholder
             // would put something playable on screen that is not the author's game.
-            Debug.LogError("[NetworkBoot] " + (failure ?? "no definition"));
+            var msg = failure ?? "no definition";
+            Debug.LogError("[NetworkBoot] " + msg);
+            OnFailure?.Invoke(msg);
             yield break;
         }
 
