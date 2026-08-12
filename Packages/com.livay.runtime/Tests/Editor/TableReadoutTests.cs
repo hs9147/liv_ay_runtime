@@ -80,6 +80,45 @@ namespace Livay.Runtime.Tests
         }
 
         [Test]
+        public void AVoteGameCanBePlayedToTheEndFromTheButtonsAlone()
+        {
+            // Engine.LegalMoves goes empty once the first voter has voted, while the
+            // other voters still owe a command. A UI driven by it shows no buttons and
+            // the game looks stuck — which is exactly what a hidden-role game does for
+            // most of its length.
+            foreach (var id in new[] { "avalon-mini", "mafia-mini" })
+            {
+                var def = Load(id);
+                var state = Engine.CreateInitialState(def);
+                var guard = 0;
+
+                while (state.Status == "playing" && guard++ < 200)
+                {
+                    var offered = TableReadout.PlayableMoves(def, state);
+                    Assert.That(offered, Is.Not.Empty, id + ": nothing to offer while still playing");
+                    state = Engine.ApplyCommand(def, state, TableReadout.ToCommand(offered[0]));
+                }
+
+                Assert.That(state.Status, Is.EqualTo("ended"), id);
+            }
+        }
+
+        [Test]
+        public void OfferingEveryPlayersMovesWouldBeWrongWhenSomebodyIsToMove()
+        {
+            // The other half of the same fix: LegalMovesFor answers "if it were their
+            // turn", so an unconditional union hands out moves the engine will refuse.
+            var def = Load("chess");
+            var state = Engine.CreateInitialState(def);
+
+            // Compared as JSON: LegalMove is a plain class with no value equality, so
+            // two calls returning the same moves are still different objects.
+            Assert.That(LivayJson.Write(TableReadout.PlayableMoves(def, state)),
+                        Is.EqualTo(LivayJson.Write(Engine.LegalMoves(def, state))),
+                        "with an active player, the offer is exactly the engine's list");
+        }
+
+        [Test]
         public void TheReadoutShowsWhatABoardlessGameHasInsteadOfABoard()
         {
             var def = Load("splendor-mini");
