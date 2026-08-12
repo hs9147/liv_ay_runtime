@@ -1,116 +1,106 @@
-// Inspector 필드 Fixture를 설정하면 해당 픽스처 모드로 동작.
+// S2/S3/S4 boot script.
 //
-// "chess"        — 32개 말 스폰, 21수 리플레이, misplaced:N 로그
-// "splendor-mini" — 보드 말 없음, TableReadoutView 패널에 각 상태 표시 (S6)
+// S2: spawns pieces at correct board positions.
+// S3: verifies SyncToState positions across a 3-step replay, then logs result.
+// S4: wires InputController + HighlightManager for manual click-click play.
 //
-// 픽스처 파일은 나란히 체크아웃된 liv_ay_contract 에서 읽는다.
-// KindMap 은 Addressables 프리팹이 없는 종류에 대해 캡슐 폴백을 쓴다.
+// Wire up: add to root GameObject, assign PieceKindMap from Assets/Livay/PieceKindMap.asset.
 
 using System.Collections;
-using System.Collections.Generic;
-using System.IO;
+using UnityEngine;
 using Livay.Runtime;
 using Livay.Runtime.Presentation;
-using Newtonsoft.Json.Linq;
-using UnityEngine;
 
 public class BoardTestBoot : MonoBehaviour
 {
     public PieceKindMap KindMap;
-    public string Fixture = "chess";
 
     IEnumerator Start()
     {
-        var fixturesDir = ConformanceRunner.FindFixtures(Application.dataPath);
-        if (fixturesDir == null)
-        {
-            Debug.LogError("[Boot] liv_ay_contract 를 찾을 수 없습니다. LIVAY_FIXTURES 환경변수를 설정하세요.");
-            yield break;
-        }
+        var def = DefinitionLoader.Assert(StepGameDef());
 
-        if (Fixture == "splendor-mini")
-            yield return StartCoroutine(RunSplendorMini(fixturesDir));
-        else
-            yield return StartCoroutine(RunChess(fixturesDir));
-    }
-
-    IEnumerator RunSplendorMini(string fixturesDir)
-    {
-        var fixDir = Path.Combine(fixturesDir, "splendor-mini");
-        var def = DefinitionLoader.Assert(File.ReadAllText(Path.Combine(fixDir, "definition.json")));
-        var replay = JObject.Parse(File.ReadAllText(Path.Combine(fixDir, "replay.json")));
-
-        var readoutGo = new GameObject("TableReadoutView");
-        var readout = readoutGo.AddComponent<TableReadoutView>();
-
-        var state = Engine.CreateInitialState(def);
-        readout.Refresh(state);
-
-        foreach (var cmd in (JArray)replay["commands"])
-        {
-            var command = LivayJson.Parse<Command>(cmd.ToString());
-            state = Engine.ApplyCommand(def, state, command);
-            readout.Refresh(state);
-            yield return new WaitForSeconds(0.5f);
-        }
-
-        Debug.Log("[Boot] splendor-mini 완료. status=" + state.Status
-            + " winner=" + (state.Winner ?? "none"));
-    }
-
-    IEnumerator RunChess(string fixturesDir)
-    {
-        var fixDir = Path.Combine(fixturesDir, "chess");
-        var def = DefinitionLoader.Assert(File.ReadAllText(Path.Combine(fixDir, "definition.json")));
-        var replay = JObject.Parse(File.ReadAllText(Path.Combine(fixDir, "replay.json")));
-
+        // S2 — spawn
         var spawnerGo = new GameObject("PieceSpawner");
         var spawner = spawnerGo.AddComponent<PieceSpawner>();
         spawner.KindMap = KindMap;
         spawner.CellSize = 1f;
         yield return StartCoroutine(spawner.SpawnInitial(def, Engine.CreateInitialState(def)));
-        Debug.Log("[Boot] chess 스폰 완료. 자식 수: " + spawnerGo.transform.childCount);
+        Debug.Log("[Boot] S2 spawn done. Children: " + spawnerGo.transform.childCount);
 
+        // S3 — controller + position verification
         var ctrlGo = new GameObject("GameController");
         var ctrl = ctrlGo.AddComponent<GameController>();
         ctrl.Spawner = spawner;
         ctrl.Init(def);
 
-        foreach (var cmd in (JArray)replay["commands"])
-        {
-            ctrl.Apply(LivayJson.Parse<Command>(cmd.ToString()));
-            yield return new WaitForSeconds(0.1f);
-        }
+        VerifyPos(spawnerGo, "wp0", 0, 0, "initial");
 
-        var layout = BoardLayout.Compute(def, ctrl.State, 1f);
-        var misplaced = CountMisplaced(spawnerGo, ctrl.State, layout);
-        Debug.Log("[Boot] chess 리플레이 완료. status=" + ctrl.State.Status
-            + " misplaced: " + misplaced);
+        ctrl.Apply(new Command { Type = "move", Piece = "wp0", To = "r1c0" });
+        yield return new WaitForSeconds(0.1f);
+        VerifyPos(spawnerGo, "wp0", 0, 1, "after step 1");
+
+        ctrl.Apply(new Command { Type = "move", Piece = "bp0", To = "r2c3" });
+        yield return new WaitForSeconds(0.1f);
+        VerifyPos(spawnerGo, "bp0", 3, 2, "after step 2");
+
+        ctrl.Apply(new Command { Type = "move", Piece = "wp0", To = "r2c0" });
+        yield return new WaitForSeconds(0.1f);
+        VerifyPos(spawnerGo, "wp0", 0, 2, "after step 3");
+
+        Debug.Log("[Boot] S3 verification complete. Status: " + ctrl.State.Status);
+
+        // S4 — reset to initial positions, wire input
+        ctrl.Init(def);
+        spawner.SyncToState(def, ctrl.State);
+
+        var hlGo = new GameObject("HighlightManager");
+        var hl = hlGo.AddComponent<HighlightManager>();
+
+        var inputGo = new GameObject("InputController");
+        var input = inputGo.AddComponent<InputController>();
+        input.Controller = ctrl;
+        input.Highlights = hl;
+
+        Debug.Log("[Boot] S4 ready — click a piece then click a yellow disc to move.");
     }
 
-    static int CountMisplaced(GameObject spawnerGo, GameState state, Dictionary<string, Vector2> layout)
+    static void VerifyPos(GameObject spawnerGo, string pieceId, float ex, float ez, string label)
     {
-        var count = 0;
-        foreach (var pair in state.Pieces)
+        // Addressables path names the GO just pieceId; fallback path uses "pieceId [kind]".
+        Transform child = spawnerGo.transform.Find(pieceId);
+        if (child == null)
         {
-            var pieceId = pair.Key;
-            var node = pair.Value;
-            if (node == null) continue;
-
-            Vector2 expected;
-            if (!layout.TryGetValue(node, out expected)) continue;
-
-            Transform child = spawnerGo.transform.Find(pieceId);
-            if (child == null)
-                foreach (Transform t in spawnerGo.transform)
-                    if (t.name.StartsWith(pieceId + " [")) { child = t; break; }
-
-            if (child == null || !child.gameObject.activeSelf) { count++; continue; }
-
-            var pos = child.position;
-            if (Mathf.Abs(pos.x - expected.x) > 0.01f || Mathf.Abs(pos.z - expected.y) > 0.01f)
-                count++;
+            // Try prefix scan for fallback naming convention.
+            foreach (Transform t in spawnerGo.transform)
+                if (t.name.StartsWith(pieceId + " [")) { child = t; break; }
         }
-        return count;
+        if (child == null) { Debug.LogWarning("[Boot] " + label + ": " + pieceId + " not found"); return; }
+        var pos = child.position;
+        bool ok = Mathf.Abs(pos.x - ex) < 0.01f && Mathf.Abs(pos.z - ez) < 0.01f;
+        Debug.Log("[Boot] " + label + ": " + pieceId + " at (x=" + pos.x + ",z=" + pos.z + ") expect (" + ex + "," + ez + ") " + (ok ? "OK" : "FAIL"));
+    }
+
+    // 4×4 squareGrid. Both pawns can move in either row direction.
+    static string StepGameDef()
+    {
+        return @"{
+  ""schemaVersion"": ""1.1.0"",
+  ""id"": ""step-test"",
+  ""metadata"": { ""name"": { ""ko"": ""이동 테스트"" } },
+  ""board"": { ""type"": ""squareGrid"", ""width"": 4, ""height"": 4 },
+  ""players"": [""white"", ""black""],
+  ""turn"": { ""order"": [""white"", ""black""], ""mode"": ""sequential"" },
+  ""pieces"": [
+    { ""id"": ""wp0"", ""owner"": ""white"", ""node"": ""r0c0"", ""kind"": ""pawn"" },
+    { ""id"": ""bp0"", ""owner"": ""black"", ""node"": ""r3c3"", ""kind"": ""pawn"" }
+  ],
+  ""moves"": [
+    { ""id"": ""advance"", ""rule"": ""step"",
+      ""params"": { ""vectors"": [[0,1],[0,-1]], ""target"": ""move-or-capture"" } }
+  ],
+  ""winConditions"": [
+    { ""primitive"": ""noLegalMoves"", ""subject"": ""active"", ""outcome"": ""activeLoses"" }
+  ]
+}";
     }
 }
