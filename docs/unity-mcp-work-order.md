@@ -72,7 +72,8 @@
 - `GameBridge`는 그 사유를 그대로 `{"type":"error"}`에 싣는다. 타임아웃은 **정말로
   응답이 없을 때만** 쓴다.
 - **검증:** 없는 `GameId` / 남의 비공개 게임 / 토큰 없음 → 각각 30초를 기다리지 않고
-  서로 다른 사유가 즉시 나오는지. 배포된 app-api를 그대로 쓴다 — 절차는
+  서로 다른 사유가 즉시 나오는지. 배포된 **universe-api**를 쓴다(app-api가 아니다 —
+  발행물 수신은 ⑤ `liv-ay-universe-api`로 분리됐다). 절차는
   `liv_ay_backend/docs/DEV_SETUP.md` §7-7.
 
 ### F3. 이벤트 JSON을 문자열 접합으로 만든다

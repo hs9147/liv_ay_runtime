@@ -20,7 +20,8 @@ namespace Livay.Runtime.Package
 {
     public class GamePackageClient
     {
-        /// Backend app-api root, e.g. https://&lt;host&gt;. No trailing path.
+        /// universe-api root, e.g. https://&lt;host&gt;. No trailing path.
+        /// Not app-api: the published-package surface is its own deployment unit.
         public string BaseUrl;
 
         /// Firebase ID token of the signed-in user.

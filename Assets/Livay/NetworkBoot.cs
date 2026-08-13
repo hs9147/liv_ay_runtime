@@ -22,7 +22,8 @@ using Livay.Runtime.Presentation;
 
 public class NetworkBoot : MonoBehaviour
 {
-    [Tooltip("Backend app-api root, e.g. https://<host>.")]
+    [Tooltip("universe-api root, e.g. https://<host>. Not app-api — receiving a "
+             + "published package moved to its own deployment unit.")]
     public string BaseUrl;
 
     [Tooltip("Published game to open, e.g. bg_1a2b3c4d5e6f.")]
