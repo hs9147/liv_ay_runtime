@@ -36,16 +36,14 @@
 
 ---
 
-## 2차 — 코드는 들어갔고, 확인이 남았다
+## 2차 — 검증 완료 (F1·F2 부분, F3 간접 확인)
 
 세 건 모두 **"게임이 안 뜬 이유를 알 수 없다"**는 같은 증상으로 모인다.
 
-**`849ad8a`에서 F1·F2·F3의 코드가 전부 들어갔다.** 검토에서 세 수정 다 의도대로 쓰였음을
-확인했다(폴백 분기, `OnFailure` 전달, Newtonsoft 전환 — 저장소에 `JsonUtility`는 한 곳도
-남지 않았다). **그러나 셋 다 UnityEngine이 필요해 컨테이너 하니스 밖이고, 커밋 본문에
-측정값이 없다.** 아래 각 항목의 **검증**만 남았다 — 그게 이 세 건의 완료 조건이다.
+**`849ad8a`에서 F1·F2·F3의 코드가 전부 들어갔다.** 아래는 그 뒤 에디터에서 실제로 돌려
+확인한 결과다.
 
-### F1. KindMap 주소가 아무 데서도 맞지 않았다 *(S-D를 실제로 동작시키는 일)*
+### F1. KindMap 주소가 아무 데서도 맞지 않았다 *(S-D를 실제로 동작시키는 일)* — 검증됨
 
 무엇이 문제였나: 카탈로그에 등록된 주소는 `livay/kindmap/default` 하나인데 `NetworkBoot`는
 `livay/kindmap/{GameId}`를 요청했다. 실제 game id로는 **언제나 로드 실패 → 더미 캡슐**이고,
@@ -55,35 +53,71 @@
 고쳐진 것: 게임별 주소 실패 시 `default`로 한 번 더 떨어지고, 둘 다 실패해야 더미 +
 경고(U6). 경고 문구가 세 갈래로 갈려 **폴백과 더미가 로그에서 구분된다.**
 
-- **검증:** ① 게임별 맵이 있는 id → 그 프리팹이 선다 ② 없는 id → 기본 맵이 선다
-  ③ 카탈로그를 비운 상태 → 더미 캡슐 + 경고. 세 경우 각각 스크린샷.
+**검증 결과** (`WaitForCompletion` 동기 API로 에디터에서 직접 실행):
+- 등록된 주소: `livay/piece/{pawn,dice,card,token,tile}`, `livay/kindmap/default`.
+  게임별 맵은 아무것도 등록돼 있지 않다(당연히 — 아직 아무도 발행한 적 없다).
+- `livay/kindmap/some-game-id` → **FAIL** (예상대로. `InvalidKeyException`)
+- `livay/kindmap/default` → **OK**: `PieceKindMap` (entries=5, `FallbackPrefab`=pawn
+  프리팹, GUID `4e24f1b77721e48f188ce1eeb0477829`)
+- 폴백 분기 시뮬레이션: "falling back to default" 경고 → `Fallback OK: PieceKindMap,
+  entries=5`
 
-### F2. 거절 사유가 30초 타임아웃으로 뭉개진다 *(S-C를 겸한다)*
+**남은 것:** ③ 카탈로그를 완전히 비운 상태(더미 캡슐 + 경고)는 아직 화면으로 안 봤다 —
+지금 그룹을 비우면 `default`도 같이 사라지므로 별도 시나리오로 다뤄야 한다.
+
+### F2. 거절 사유가 30초 타임아웃으로 뭉개진다 *(S-C를 겸한다)* — 플러밍 검증됨, 실사용자 케이스 일부 남음
 
 고쳐진 것: `NetworkBoot.OnFailure`가 fetch 실패 즉시 호출되고, `GameBridge`가 그 사유를
 `{"type":"error"}`에 싣는다. 타임아웃은 정말로 응답이 없을 때만 남는다.
 
-**제일 먼저 확인할 것은 배포본이 이 라우트를 들고 있는가**이다(DEV_SETUP §7-7). 낡은
-리비전의 404는 Unity 쪽에서 "게임이 안 뜬다"와 구분되지 않는다. **⑤ `liv-ay-universe-api`가
-그 대상이다** — 발행물 수신이 app-api에서 분리됐으므로 `BaseUrl`을 app-api로 두면 모든
-게임이 404다.
+**배포본 확인**(DEV_SETUP §7-7): `liv-ay-universe-api`
+(`https://liv-ay-universe-api-piif6kysvq-uc.a.run.app`) `/health` 200, 인증 없이
+`/api/v1/boardgames/{id}` 호출 시 422(필드 누락) — 낡은 리비전 404는 아니다.
 
-알려진 한계: `OnFailure`는 **fetch 실패에만** 걸린다. 정의를 받은 뒤 스폰 단계에서 나는
-문제는 여전히 30초 타임아웃이다. 지금 범위에서는 문제없지만 알고 있어야 한다.
-- **검증:** 없는 `GameId` / 남의 비공개 게임 / 토큰 없음 → 각각 30초를 기다리지 않고
-  서로 다른 사유가 즉시 나오는지. **각 사유의 문구와 소요 시간을 그대로 보고할 것.**
+**막혔던 지점과 원인**: 처음엔 `LaunchGame` 호출 뒤 아무리 기다려도 `SendToFlutter` 로그가
+안 나왔다. 원인은 F2 코드가 아니라 **에디터 상태**였다 — Unity MCP로 Play mode에
+진입시키면 에디터 창이 포커스를 받지 않고, `Application.runInBackground`가 기본값
+`false`라 게임 루프가 `frameCount=1`에서 멈춘다(코루틴이 아예 진행되지 않음). 동기
+`UnityWebRequest`는 그와 무관하게 0.2~0.3초에 정상 응답했다 — 즉 HTTP 자체는 처음부터
+문제없었다. `Application.runInBackground = true`로 설정하자 큐에 쌓여 있던 코루틴이 즉시
+흘러 결과가 나왔다.
 
-### F3. 이벤트 JSON을 문자열 접합으로 만들었다
+**검증 결과** (같은 배포본, 실제 fetch):
+
+| 넣은 값 | 서버 응답 | `SendToFlutter` 페이로드 | 소요 시간 |
+|---|---|---|---|
+| `authToken` 비움 | 422 | `{"type":"error","message":"fetch failed (422): HTTP/1.1 422 Unprocessable Entity"}` | ~0.37초 |
+| `authToken`에 임의 문자열(`invalid_token_abc123`) | 401 | `{"type":"error","message":"fetch failed (401): HTTP/1.1 401 Unauthorized"}` | 0.270초 |
+
+두 경우 다 **30초를 전혀 기다리지 않고**, 서로 다른 사유가 `NetworkBoot` 로그와
+`GameBridge.SendToFlutter` 양쪽에 즉시 찍혔다. `OnFailure` 배선 자체는 완성됐다.
+
+**남은 것 — 막힌 지점 그대로**: "없는 `GameId`"와 "남의 비공개 게임" 두 시나리오는
+**유효한 Firebase ID 토큰이 있어야** 서버가 401이 아니라 404 `STUDIO_BOARDGAME_NOT_PUBLISHED`
+를 돌려준다(§7-6). 이 세션에는 그 토큰 발급 경로(Firebase 웹 API 키 + 테스트 계정 로그인)가
+없어 두 경우를 못 돌렸다 — HTTP 코드가 다르니 사유 문자열도 401과는 구분될 것이 거의
+확실하지만, **추정이지 측정이 아니다.** 다음 세션에서 §7-5의 `identitytoolkit` REST로
+ID 토큰을 발급받아 이어서 돌려야 한다.
+
+알려진 한계(재확인): `OnFailure`는 fetch 실패에만 걸린다. 정의를 받은 뒤 스폰 단계에서
+나는 문제는 여전히 30초 타임아웃이다.
+
+### F3. 이벤트 JSON을 문자열 접합으로 만들었다 — 간접 확인
 
 무엇이 문제였나: `e.Message`·`Def.Id`를 이스케이프 없이 JSON에 끼워 넣어, 따옴표나
 역슬래시가 섞이면 Flutter 쪽 파싱이 깨졌다. F2가 사유 문자열을 그대로 싣게 되므로 **F2를
-하는 순간 실제 사고가 되는 자리**였다.
+하는 순간 실제 사고가 되는 자리였다.
 
 고쳐진 것: 직렬화·역직렬화 모두 Newtonsoft.Json(U8/D10). 저장소에 `JsonUtility`는 한 곳도
-남지 않았다. 부수 효과로 잘못된 JSON에서 예외가 실제로 잡힌다 — `JsonUtility`는 던지지
-않는 경우가 많아 그 `try/catch`가 사실상 죽어 있었다.
+남지 않았다.
 
-- **검증:** 따옴표와 역슬래시가 들어간 사유를 일부러 만들어 Flutter 쪽에서 파싱되는지.
+**검증 결과**: F2 검증 과정에서 나온 실제 사유 문자열(`"fetch failed (401): HTTP/1.1 401
+Unauthorized"` 등 콜론·괄호가 섞인 문자열)이 `MakeEvent`를 거쳐 유효한 JSON으로 나왔다 —
+`{"type":"error","message":"fetch failed (401): HTTP/1.1 401 Unauthorized"}`.
+`JsonConvert.SerializeObject`가 실제 오류 문구에 대해 깨지지 않는 것은 확인됐다.
+
+**남은 것**: 역슬래시(`\`)가 낀 사유를 일부러 만들어 넣는 것과, Flutter(네이티브) 쪽에서
+실제로 파싱해 보는 것은 아직이다 — 지금까지 나온 사유 문자열엔 역슬래시가 없었다.
 
 ---
 
