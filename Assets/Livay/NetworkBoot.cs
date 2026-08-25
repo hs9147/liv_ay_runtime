@@ -68,11 +68,18 @@ public class NetworkBoot : MonoBehaviour
         Debug.Log("[NetworkBoot] " + package.Name + " v" + package.Version +
                   " (contract " + package.ContractVersion + ")");
 
+        var initial = Engine.CreateInitialState(def);
+
+        // 판을 먼저 세운다. 말보다 뒤에 세우면 한 프레임 동안 말이 허공에 뜬다.
+        var boardGo = new GameObject("BoardRenderer");
+        boardGo.transform.SetParent(transform);
+        boardGo.AddComponent<BoardRenderer>().Render(def, initial);
+
         var spawnerGo = new GameObject("PieceSpawner");
         spawnerGo.transform.SetParent(transform);
         var spawner = spawnerGo.AddComponent<PieceSpawner>();
         spawner.KindMapAddress = "livay/kindmap/" + GameId;
-        yield return StartCoroutine(spawner.SpawnInitial(def, Engine.CreateInitialState(def)));
+        yield return StartCoroutine(spawner.SpawnInitial(def, initial));
 
         var ctrlGo = new GameObject("GameController");
         ctrlGo.transform.SetParent(transform);

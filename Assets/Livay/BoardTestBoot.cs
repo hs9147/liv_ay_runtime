@@ -48,12 +48,18 @@ public class BoardTestBoot : MonoBehaviour
         var replay = LivayJson.Parse<ReplayFile>(File.ReadAllText(Path.Combine(dir, "replay.json")));
         Debug.Log("[Boot] " + Fixture + ": " + replay.Commands.Count + " recorded commands");
 
+        var initial = Engine.CreateInitialState(def);
+
+        // S3 — 판. 에디터에서 픽스처를 열 때도 보드가 보여야 좌표를 눈으로 짚는다.
+        var boardGo = new GameObject("BoardRenderer");
+        boardGo.AddComponent<BoardRenderer>().Render(def, initial);
+
         // S2 — spawn the fixture's opening position.
         var spawnerGo = new GameObject("PieceSpawner");
         var spawner = spawnerGo.AddComponent<PieceSpawner>();
         spawner.KindMap = KindMap;
         spawner.CellSize = 1f;
-        yield return StartCoroutine(spawner.SpawnInitial(def, Engine.CreateInitialState(def)));
+        yield return StartCoroutine(spawner.SpawnInitial(def, initial));
         Debug.Log("[Boot] S2 spawn done. Children: " + spawnerGo.transform.childCount);
 
         // S3 — replay the recorded commands, checking the board after each one.
