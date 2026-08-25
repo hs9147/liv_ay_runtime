@@ -205,16 +205,53 @@ F3의 남은 항목이던 **역슬래시가 낀 사유**는 Dart 쪽에서 확�
 것"과 "Start까지 오지도 못한 것"이 구분되지 않았다.** 지금은 진입 로그가 있다 —
 `[GameBridge] Start — pending launch: …`.
 
-### 막힌 지점 — 그대로 적는다
+### 성공 경로 — **판이 섰다** (막혀 있던 지점이 풀렸다)
 
-**띄울 게임이 없다.** `/api/v1/boardgames`가 `[]`를 돌려준다(200). 공개로 전환된
-보드게임이 하나도 없으므로 **게임이 실제로 서는 것(ready)** 과 화면의 실행 버튼은
-확인하지 못했다. 위에서 돈 것은 실패 경로다 — 배선은 그것으로 증명되지만, 성공 경로는
-**미측정이다.** 다음 세션은 Studio에서 게임을 하나 공개로 전환한 뒤 이어받는다.
+띄울 게임이 없던 것이 문제였다. 테스트 계정으로 발행 사슬을 처음부터 끝까지 돌렸다:
 
-**Unity → Flutter 이벤트 통로도 아직이다.** 위 검증은 Unity Activity를 직접 띄운 것이라
-Flutter 쪽 리스너가 없었다. `GameBridge.SendToFlutter` → `UnityBridge.onEvent` →
+```
+Studio 작성(tic-tac-toe 픽스처) → 발행 v1 → 공개 전환 → universe 목록 노출
+  → 앱에 임베드된 Unity가 수신 → 판이 섰다
+```
+
+에뮬레이터 로그(arm64-v8a / API 35):
+
+```
+[GameBridge] Start — pending launch: {"gameId": "bg_f7186c6deb51", …}
+[NetworkBoot] 틱택토 (검증용) v1 (contract 1.1.0)
+[NetworkBoot] ready — click a piece then click a yellow disc to move.
+```
+
+화면: `turn: X`, **`9 legal move(s)`**, `place r0c0` … `place r2c2`. 빈 3×3의 합법수는
+정확히 9개다 — **엔진이 발행된 정의를 그대로 해석했다.** 목록·주소·정의가 한 줄로
+이어진 것을 이걸로 본다.
+
+### F1의 남은 ③도 여기서 풀렸다
+
+2차에서 에디터 시뮬레이션으로만 봤던 폴백이 **실기기에서, 실제 발행 게임으로** 찍혔다:
+
+```
+[PieceSpawner] KindMap not found for 'livay/kindmap/bg_f7186c6deb51';
+               falling back to 'livay/kindmap/default'.
+```
+
+게임별 맵은 아무도 발행한 적이 없으므로 실패가 정상이고, `default`로 떨어졌다.
+**더미 캡슐 경고가 아니라 폴백 경고다** — F1이 세 갈래로 갈라 놓은 문구가 실제로
+구분되어 나온다.
+
+### 새로 보이는 것 — 보드가 그려지지 않는다
+
+화면에 UI(합법수 버튼)는 뜨지만 **격자가 없다.** 결함이 아니라 미구현이다:
+`BoardLayout`은 노드마다 월드 좌표를 **계산만** 하고 오브젝트를 만들지 않는다.
+말은 `PieceSpawner`가 그리는데, 틱택토는 초기 상태의 보드 위 말이 0개다(전부 reserve).
+그래서 지금 구현으로는 빈 화면이 맞다.
+
+### 아직 남은 것
+
+**Unity → Flutter 이벤트 통로.** 위 검증은 Unity Activity를 직접 띄운 것이라 Flutter 쪽
+리스너가 없었다. `GameBridge.SendToFlutter` → `UnityBridge.onEvent` →
 `GameHostPlugin.emit` → EventChannel → 화면까지는 앱에서 실행 버튼을 눌러야 돈다.
+
 
 ### 이 판에서 알게 된 에디터 성질 (F2의 것과 같은 뿌리)
 
@@ -229,8 +266,14 @@ Flutter 쪽 리스너가 없었다. `GameBridge.SendToFlutter` → `UnityBridge.
 
 ## 4차 — 다음
 
-- **게임 하나를 공개로 전환한 뒤** 실행 버튼 → LaunchGame → **ready**를 화면으로 본다.
-  같이 풀리는 것: Unity → Flutter 이벤트 통로(EventChannel까지) 검증.
+- **앱 실행 버튼으로** LaunchGame → ready를 돌린다. 인텐트 경로는 섰으므로 남은 것은
+  Unity → Flutter 이벤트 통로(EventChannel까지)다. 검증용 게임은
+  `bg_f7186c6deb51`(틱택토)로 공개돼 있다.
+- **보드 셀 렌더링.** `BoardLayout`이 주는 좌표에 실제로 무엇인가를 세워야 판이 보인다.
+  지금은 말만 그리므로, 초기 상태에 보드 위 말이 없는 게임은 빈 화면이다.
+- **Studio Unity WebGL 임베드.** 빌드는 됐다(`build/WebGL`, 47MB — wasm 38MB).
+  studio 웹에 붙이는 것과, **발행 전 초안 정의를 주입하는 경로**가 남았다 —
+  NetworkBoot는 서버에서 받아 오므로 저작 중 초안에는 그대로 쓸 수 없다.
 - **`runInBackground`를 켠 채로 둘 것인가**는 따로 판단해야 한다. 지금은 검증을 위해
   켰다. 모바일에서 백그라운드에도 도는 것은 배터리를 쓴다 — 출하 전에 결정한다.
 - **iOS 임베드**: `UnityFramework.framework` export + `GameBridgePlugin_setEventCallback`
