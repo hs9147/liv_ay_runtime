@@ -14,6 +14,11 @@
 // JSON for events sent to Flutter:
 //   { "type": "ready"|"error"|"quit", "message": "..." }
 //
+// Android host launch (UaaL): the Flutter host starts UnityPlayerGameActivity with a
+// string extra "livay.launch" carrying the same JSON as LaunchGame. Start() reads it, so
+// the host does not have to guess when GameBridge is alive — waiting for that would mean
+// polling UnitySendMessage until something sticks.
+//
 // Lifecycle: NetworkBoot is created on LaunchGame and destroyed on QuitGame.
 // Only one game runs at a time — LaunchGame while a game is running replaces it.
 
@@ -26,6 +31,46 @@ public class GameBridge : MonoBehaviour
 {
     // The single live NetworkBoot created by LaunchGame.
     GameObject _bootGo;
+
+    // Extra key the Android host puts the launch payload under. The host side of this
+    // name is GameHostPlugin.EXTRA_LAUNCH — the two move together.
+    const string LaunchExtra = "livay.launch";
+
+    // ---------------------------------------------------------------
+    // Host start-up
+    // ---------------------------------------------------------------
+
+    void Start()
+    {
+        var pending = PendingLaunchFromIntent();
+        if (!string.IsNullOrEmpty(pending))
+            LaunchGame(pending);
+    }
+
+    // Reads the launch payload the host attached to the activity intent, if any.
+    // Returns null off Android, or when the host did not attach one (editor play,
+    // a launch that will arrive by UnitySendMessage instead).
+    static string PendingLaunchFromIntent()
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
+        {
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var intent = activity.Call<AndroidJavaObject>("getIntent"))
+                return intent.Call<string>("getStringExtra", LaunchExtra);
+        }
+        catch (System.Exception e)
+        {
+            // Not fatal: the host can still send LaunchGame. But a silent null here would
+            // look exactly like "the host launched nothing", so say which one it was.
+            Debug.LogWarning("[GameBridge] could not read launch intent: " + e.Message);
+            return null;
+        }
+#else
+        return null;
+#endif
+    }
 
     // ---------------------------------------------------------------
     // Flutter → Unity

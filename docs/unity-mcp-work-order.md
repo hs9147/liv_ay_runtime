@@ -121,10 +121,83 @@ Unauthorized"` 등 콜론·괄호가 섞인 문자열)이 `MakeEvent`를 거쳐 
 
 ---
 
-## 3차 — F1~F3 다음
+## 3차 — S-E 나머지 (Flutter 호스트 임베드) — Android 경로 검증됨
 
-- **S-E 나머지**: Flutter 호스트 쪽 임베드. universe 앱의 게임 섹션은 지금 목록까지이고
-  화면도 그렇게 말하고 있다.
+universe 앱에서 **Unity가 실제로 떴다.** 앱 프로세스 안에서 부팅한 것이지, 별도 앱이
+아니다 — Unity가 스스로 찍은 로그가 그렇게 말한다:
+
+```
+Unity: ApplicationInfo 'com.chofam.livay.universe', Min API 25, Target API 36
+Unity: Built from '6000.3/staging', Scripting Backend 'il2cpp', CPU 'arm64-v8a'
+Unity: Company Name: Livay / Product Name: Livay Runtime
+Unity: HasWindow = 1 ... APP_CMD_GAINED_FOCUS
+```
+
+`ApplicationInfo`가 `com.livay.runtime`이 아니라 **universe의 패키지 이름**인 것이
+임베드가 됐다는 증거다.
+
+### 무엇을 만들었나
+
+| 자리 | 무엇 | 저장소 |
+|---|---|---|
+| export 진입점 | `Assets/Editor/LivayBuild.cs` — 에디터·배치·MCP가 같은 코드를 부른다 | runtime |
+| 인텐트 수신 | `GameBridge.Start()`가 `livay.launch` extra를 읽는다 | runtime |
+| Dart 계약 | `lib/services/game_host.dart` — Method/EventChannel, 사유 문자열 보존 | universe |
+| 실행 화면 | `lib/screens/game_play_screen.dart` | universe |
+| Android 호스트 | `GameHostPlugin.kt` — Unity를 전부 리플렉션으로 부른다 | universe |
+| Gradle 통합 | unityLibrary 조건부 포함 + Unity `gradle.properties` 주입 | universe |
+
+**Unity를 리플렉션으로만 부르는 이유**: unityLibrary는 546MB짜리 export 산출물이라
+커밋하지 않는다. 없는 빌드가 정상적으로 존재하고, 직접 참조하면 그 빌드는 컴파일조차
+안 된다. 없으면 `isAvailable=false`가 되고 화면이 실행 버튼을 내린다 — 눌러 놓고 30초
+뒤에 실패하는 것보다 낫다.
+
+**커스텀 Activity를 만들지 않은 이유**: unityLibrary가 이미
+`com.unity3d.player.UnityPlayerGameActivity`를 매니페스트에 등록한다. 그걸 그대로 띄우고
+띄울 게임은 인텐트로 싣는다. 우리 Activity를 끼우면 unityLibrary 유무에 따라 소스셋과
+매니페스트가 갈라지는데, 얻는 것이 없다.
+
+### 측정값
+
+| 항목 | 결과 |
+|---|---|
+| Android export | 성공 — `unityLibrary`/`launcher`/`shared`, 546MB |
+| APK | 223MB, `libil2cpp.so` 50MB + `libunity.so` 16MB, Unity 데이터 32파일 |
+| 매니페스트 병합 | `com.unity3d.player.UnityPlayerGameActivity` 확인 |
+| 에뮬레이터 | arm64-v8a / API 35 설치·실행 성공 |
+| Unity 부팅 | 위 로그 — universe 패키지로 부팅, 창 획득 |
+| Flutter 검사 | 신규 9개 포함 전부 통과 |
+
+F3의 남은 항목이던 **역슬래시가 낀 사유**는 Dart 쪽에서 확인했다
+(`test/game_host_test.dart` — `bad path C:\livay\game`이 그대로 살아 온다). Unity가
+그런 사유를 실제로 만들어 보내는 경로는 아직 못 돌렸다.
+
+### 막힌 지점 — 그대로 적는다
+
+**띄울 게임이 없다.** `/api/v1/boardgames`가 `[]`를 돌려준다(200). 공개로 전환된
+보드게임이 하나도 없으므로 실행 버튼도, LaunchGame도, ready/error 이벤트도 화면으로
+확인하지 못했다. 배선은 전부 섰고 Unity도 뜨지만, **이건 측정이 아니라 미측정이다.**
+다음 세션은 Studio에서 게임을 하나 공개로 전환한 뒤 이어받는다.
+
+`livay.launch` 인텐트 경로도 같은 이유로 못 돌렸다. 코드는 들어갔고 재export가 남았다.
+
+### 이 판에서 알게 된 에디터 성질 (F2의 것과 같은 뿌리)
+
+- **MCP `script-execute`로 `BuildPlayer`를 부르면 호출은 "10 retries 후 실패"로 끝난다.
+  그래도 빌드는 진행되어 산출물이 나온다.** 실패로 읽고 다시 부르면 빌드를 두 번 돌린다.
+  결과는 MCP 응답이 아니라 에디터 로그의 `[LivayBuild] result=`로 본다.
+- **`EditorApplication.delayCall`은 에디터가 백그라운드면 처리되지 않는다.** 이걸로
+  BuildPlayer를 미루는 우회는 통하지 않는다 — 아무 일도 일어나지 않고 로그도 안 남는다.
+  F2의 "포커스가 없으면 코루틴이 안 돈다"와 같은 뿌리다.
+
+---
+
+## 4차 — 다음
+
+- **게임 하나를 공개로 전환한 뒤** 실행 버튼 → LaunchGame → ready/error를 화면으로 본다.
+  위 "막힌 지점"이 그때 풀린다.
+- **iOS 임베드**: `UnityFramework.framework` export + `GameBridgePlugin_setEventCallback`
+  등록. Android 경로가 실제 게임으로 한 번 돌아간 뒤에 한다.
 - **원격 카탈로그**(`Addressables.LoadContentCatalogAsync`): F1이 로컬 그룹으로 도는 것을
   본 뒤에 판단한다. 순서를 뒤집지 마라.
 
