@@ -75,6 +75,58 @@ public static class LivayBuild
         }
     }
 
+    // ──────────────────────────────────────────────────────────────────
+    // WebGL — Studio 저작 테스트용 (결정 26·27, U7 해소)
+    // ──────────────────────────────────────────────────────────────────
+    //
+    // universe의 UaaL과 **다른 목적이다.** 저쪽은 출하 성능이 기준이고, 이쪽은 작가가
+    // 자기 정의를 눌러 보는 자리다 — 프리뷰라 출하 충실도가 필요 없다(결정 26).
+    //
+    // React `PlayPanel`(TS 참조 엔진)과 병행한다. 규칙이 맞는지는 저쪽이 빠르고,
+    // 실제로 어떻게 보이는지는 이쪽만 답할 수 있다.
+
+    [MenuItem("Livay/Export WebGL (Studio)")]
+    public static void WebGLPlayer()
+    {
+        var output = ArgOr("-livayOutput", DefaultWebGLOutput);
+
+        if (EditorApplication.isCompiling)
+            throw new Exception("[LivayBuild] 스크립트 컴파일 중이라 빌드할 수 없다. " +
+                                "컴파일이 끝난 뒤 다시 부르라.");
+
+        // 압축을 끄는 이유: Vite 개발 서버가 .gz/.br에 Content-Encoding을 붙여 주지
+        // 않으면 브라우저가 못 읽는다. 저작 테스트라 전송량보다 "그냥 켜지는 것"이 낫다.
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+        // 프리뷰는 화면 크기가 자주 바뀐다(패널 안에 들어간다).
+        PlayerSettings.runInBackground = true;
+
+        var options = new BuildPlayerOptions
+        {
+            scenes = new[] { BootstrapScene },
+            locationPathName = output,
+            target = BuildTarget.WebGL,
+            targetGroup = BuildTargetGroup.WebGL,
+            options = BuildOptions.None,
+        };
+
+        Debug.Log($"[LivayBuild] webgl → {output}");
+        var report = BuildPipeline.BuildPlayer(options);
+        var summary = report.summary;
+        Debug.Log($"[LivayBuild] result={summary.result} errors={summary.totalErrors} " +
+                  $"warnings={summary.totalWarnings} time={summary.totalTime} out={summary.outputPath}");
+
+        if (summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+        {
+            if (Application.isBatchMode)
+                EditorApplication.Exit(1);
+            else
+                throw new Exception($"[LivayBuild] webgl export failed: {summary.result}");
+        }
+    }
+
+    public static string DefaultWebGLOutput =>
+        Path.Combine(Directory.GetParent(Application.dataPath).FullName, "build", "WebGL");
+
     /// 커맨드라인 인자를 읽는다. 없으면 기본값.
     static string ArgOr(string name, string fallback)
     {
