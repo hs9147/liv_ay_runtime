@@ -168,18 +168,53 @@ Unity: HasWindow = 1 ... APP_CMD_GAINED_FOCUS
 | Unity 부팅 | 위 로그 — universe 패키지로 부팅, 창 획득 |
 | Flutter 검사 | 신규 9개 포함 전부 통과 |
 
+### 인텐트 경로 — 끝까지 돌았다
+
+없는 `gameId`를 인텐트에 실어 Unity Activity를 직접 띄웠다:
+
+```
+adb shell am start -n com.chofam.livay.universe/com.unity3d.player.UnityPlayerGameActivity \
+  --es livay.launch '{"gameId":"bg_does_not_exist","baseUrl":"https://…","authToken":"","viewer":""}'
+```
+
+결과 (`adb logcat -s Unity`):
+
+```
+[NetworkBoot] fetch failed (422): HTTP/1.1 422 Unprocessable Entity
+```
+
+인텐트 extra → `GameBridge.Start()` → `LaunchGame` → `NetworkBoot` → **실제 HTTP**까지
+갔고, 사유가 그대로 남았다. 앱 시작 00:16:18, 사유 00:16:20 — **30초를 기다리지 않았다**
+(F2가 고친 자리가 임베드된 앱에서도 성립한다). 422는 authToken이 빈 값이어서이고,
+2차 F2에서 에디터로 받은 것과 같은 응답이다.
+
 F3의 남은 항목이던 **역슬래시가 낀 사유**는 Dart 쪽에서 확인했다
 (`test/game_host_test.dart` — `bad path C:\livay\game`이 그대로 살아 온다). Unity가
 그런 사유를 실제로 만들어 보내는 경로는 아직 못 돌렸다.
 
+### 여기서도 F2의 그 성질이 나왔다 — `runInBackground`
+
+처음엔 인텐트를 실어도 **스크립트가 한 줄도 돌지 않았다.** 로그는 `Starting Game Loop`
+다음에 `GAINED_FOCUS` → 곧바로 `LOST_FOCUS`, 그리고 끝이었다. 에뮬레이터 창이 뒤에 있으면
+포커스가 없고, `Application.runInBackground`가 `False`라 게임 루프가 첫 프레임에서 멈춘다.
+2차 F2에서 에디터가 보인 것과 **같은 뿌리이고, 이번엔 빌드된 앱에서 나왔다.**
+
+`PlayerSettings.runInBackground = true`로 바꾸자 `Start()`가 돌고 위 결과가 나왔다.
+
+진단이 오래 걸린 이유: `GameBridge.Start()`에 로그가 없어서 **"인텐트가 비어서 조용한
+것"과 "Start까지 오지도 못한 것"이 구분되지 않았다.** 지금은 진입 로그가 있다 —
+`[GameBridge] Start — pending launch: …`.
+
 ### 막힌 지점 — 그대로 적는다
 
 **띄울 게임이 없다.** `/api/v1/boardgames`가 `[]`를 돌려준다(200). 공개로 전환된
-보드게임이 하나도 없으므로 실행 버튼도, LaunchGame도, ready/error 이벤트도 화면으로
-확인하지 못했다. 배선은 전부 섰고 Unity도 뜨지만, **이건 측정이 아니라 미측정이다.**
-다음 세션은 Studio에서 게임을 하나 공개로 전환한 뒤 이어받는다.
+보드게임이 하나도 없으므로 **게임이 실제로 서는 것(ready)** 과 화면의 실행 버튼은
+확인하지 못했다. 위에서 돈 것은 실패 경로다 — 배선은 그것으로 증명되지만, 성공 경로는
+**미측정이다.** 다음 세션은 Studio에서 게임을 하나 공개로 전환한 뒤 이어받는다.
 
-`livay.launch` 인텐트 경로도 같은 이유로 못 돌렸다. 코드는 들어갔고 재export가 남았다.
+**Unity → Flutter 이벤트 통로도 아직이다.** 위 검증은 Unity Activity를 직접 띄운 것이라
+Flutter 쪽 리스너가 없었다. `GameBridge.SendToFlutter` → `UnityBridge.onEvent` →
+`GameHostPlugin.emit` → EventChannel → 화면까지는 앱에서 실행 버튼을 눌러야 돈다.
 
 ### 이 판에서 알게 된 에디터 성질 (F2의 것과 같은 뿌리)
 
@@ -194,8 +229,10 @@ F3의 남은 항목이던 **역슬래시가 낀 사유**는 Dart 쪽에서 확�
 
 ## 4차 — 다음
 
-- **게임 하나를 공개로 전환한 뒤** 실행 버튼 → LaunchGame → ready/error를 화면으로 본다.
-  위 "막힌 지점"이 그때 풀린다.
+- **게임 하나를 공개로 전환한 뒤** 실행 버튼 → LaunchGame → **ready**를 화면으로 본다.
+  같이 풀리는 것: Unity → Flutter 이벤트 통로(EventChannel까지) 검증.
+- **`runInBackground`를 켠 채로 둘 것인가**는 따로 판단해야 한다. 지금은 검증을 위해
+  켰다. 모바일에서 백그라운드에도 도는 것은 배터리를 쓴다 — 출하 전에 결정한다.
 - **iOS 임베드**: `UnityFramework.framework` export + `GameBridgePlugin_setEventCallback`
   등록. Android 경로가 실제 게임으로 한 번 돌아간 뒤에 한다.
 - **원격 카탈로그**(`Addressables.LoadContentCatalogAsync`): F1이 로컬 그룹으로 도는 것을

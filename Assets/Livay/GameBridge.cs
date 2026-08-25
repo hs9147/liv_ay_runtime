@@ -43,6 +43,11 @@ public class GameBridge : MonoBehaviour
     void Start()
     {
         var pending = PendingLaunchFromIntent();
+        // 이 한 줄이 "브리지가 살아 있다"는 유일한 증거다. 없으면 인텐트가 비어서
+        // 조용한 것인지, 게임 루프가 안 돌아 Start까지 오지도 못한 것인지 구분할 수
+        // 없다 — 그 둘은 화면에서 똑같이 "아무 일도 안 일어남"으로 보인다.
+        Debug.Log("[GameBridge] Start — pending launch: " +
+                  (string.IsNullOrEmpty(pending) ? "(none)" : pending));
         if (!string.IsNullOrEmpty(pending))
             LaunchGame(pending);
     }
