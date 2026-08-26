@@ -81,6 +81,19 @@ public class GameBridge : MonoBehaviour
     // Flutter → Unity
     // ---------------------------------------------------------------
 
+    /// 안드로이드 백 키는 KeyCode.Escape로 온다. **Unity는 그것을 스스로 처리하지
+    /// 않는다** — 실측에서 백 키를 눌러도 아무 일이 없었고, 게임에 들어가면 앱을
+    /// 죽이는 것 말고 나갈 길이 없었다(UnityPlayerGameActivity의 moveTaskToBack은
+    /// 백 키가 아니라 onUnityPlayerUnloaded의 처리다).
+    ///
+    /// 여기서 Activity를 닫지는 않는다. QuitGame이 quit 이벤트를 올리면 화면이 그것을
+    /// 받아 뒤로 가고, 그 dispose가 호스트의 quit()을 불러 Activity를 끝낸다 — 한
+    /// 바퀴가 이미 깔려 있고 시작점만 없었다.
+    void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape)) QuitGame("");
+    }
+
     // Called via UnitySendMessage("GameBridge", "LaunchGame", json).
     public void LaunchGame(string json)
     {
