@@ -284,6 +284,76 @@ namespace Livay.Runtime.Tests
                 Throws.TypeOf<EngineError>().With.Message.Contains("no far rank"));
         }
 
+        // hitReturn: the golden replay sends one pawn home, but every piece in the corpus
+        // has a starting node, so the reserve branch is never walked there — and neither is
+        // the "leave our own alone" branch.
+
+        [Test]
+        public void APawnThatStartedInReserveGoesBackToReserve()
+        {
+            var def = DefinitionLoader.Assert(LudoDefinition.Replace(
+                "{ \"id\": \"b1\", \"owner\": \"B\", \"node\": \"s4\" }",
+                "{ \"id\": \"b1\", \"owner\": \"B\" }"));
+            var state = Engine.CreateInitialState(def);
+            state.Pieces["a1"] = "s3";
+            state.Pieces["b1"] = "s6";
+            state.Pending = 3;
+
+            var after = Engine.ApplyCommand(def, state, new Command { Type = "trackMove", Piece = "a1" });
+            Assert.That(after.Pieces.GetOr("a1", "?"), Is.EqualTo("s6"));
+            Assert.That(after.Pieces.GetOr("b1", "?"), Is.Null, "losing your progress loses all of it");
+        }
+
+        [Test]
+        public void OurOwnPawnsShareASpaceInsteadOfGoingHome()
+        {
+            var def = DefinitionLoader.Assert(LudoDefinition.Replace(
+                "{ \"id\": \"b1\", \"owner\": \"B\", \"node\": \"s4\" }",
+                "{ \"id\": \"a2\", \"owner\": \"A\", \"node\": \"s2\" }, { \"id\": \"b1\", \"owner\": \"B\", \"node\": \"s0\" }"));
+            var state = Engine.CreateInitialState(def);
+            state.Pieces["a1"] = "s3";
+            state.Pieces["a2"] = "s4";
+            state.Pending = 1;
+
+            var walk = Engine.LegalMovesFor(def, state, "A").First(m => m.Piece == "a1");
+            Assert.That(walk.To, Is.EqualTo("s4"));
+            Assert.That(walk.Returns, Is.Null);
+        }
+
+        [Test]
+        public void TheFlagIsRefusedOnARuleThatNeverLands()
+        {
+            var broken = JObject.Parse(LudoDefinition);
+            broken["moves"][0]["hitReturn"] = true;   // roll never lands on anything
+            Assert.That(() => DefinitionLoader.Assert(broken.ToString()),
+                Throws.TypeOf<EngineError>().With.Message.Contains("only trackMove reads this flag"));
+        }
+
+        private const string LudoDefinition = @"{
+          ""schemaVersion"": ""1.0.0"",
+          ""id"": ""parity-ludo"",
+          ""metadata"": { ""name"": { ""ko"": ""파리티 루도"" } },
+          ""board"": {
+            ""type"": ""nodeGraph"",
+            ""nodes"": [""s0"",""s1"",""s2"",""s3"",""s4"",""s5"",""s6"",""s7""],
+            ""edges"": [[""s0"",""s1""],[""s1"",""s2""],[""s2"",""s3""],[""s3"",""s4""],
+                        [""s4"",""s5""],[""s5"",""s6""],[""s6"",""s7""],[""s7"",""s0""]]
+          },
+          ""players"": [""A"", ""B""],
+          ""turn"": { ""order"": [""A"", ""B""], ""mode"": ""sequential"" },
+          ""pieces"": [{ ""id"": ""a1"", ""owner"": ""A"", ""node"": ""s0"" }, { ""id"": ""b1"", ""owner"": ""B"", ""node"": ""s4"" }],
+          ""track"": { ""order"": [""s0"",""s1"",""s2"",""s3"",""s4"",""s5"",""s6"",""s7""], ""loop"": true },
+          ""rngSeed"": 3,
+          ""moves"": [
+            { ""id"": ""roll"", ""rule"": ""roll"", ""pressLuck"": false },
+            { ""id"": ""walk"", ""rule"": ""trackMove"", ""hitReturn"": true }
+          ],
+          ""winConditions"": [
+            { ""primitive"": ""raceToGoal"", ""subject"": ""lastMoved"", ""outcome"": ""subjectWins"",
+              ""params"": { ""nodes"": [""s7""] } }
+          ]
+        }";
+
         private const string RaceDefinition = @"{
           ""schemaVersion"": ""1.0.0"",
           ""id"": ""parity-race"",

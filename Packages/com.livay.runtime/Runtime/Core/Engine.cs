@@ -420,8 +420,21 @@ namespace Livay.Runtime
                             // deadlocks the game whenever the die matches the lap length. On
                             // a finite track it can only mean the pawn is already on the
                             // finish with nowhere left to go.
-                            if (to != null && (def.Track.Loop || to != from))
-                                result.Add(new LegalMove { Rule = "trackMove", Piece = p.Id, To = to });
+                            if (to == null || (!def.Track.Loop && to == from)) continue;
+                            var walk = new LegalMove { Rule = "trackMove", Piece = p.Id, To = to };
+                            if (mv.HitReturn)
+                            {
+                                // Contact's third outcome: the occupant is neither taken nor
+                                // compared — it loses its progress. Everyone standing there
+                                // who is not ours goes home.
+                                var sent = new List<string>();
+                                foreach (var q in pieces)
+                                {
+                                    if (q.Owner != player && state.Pieces.GetOr(q.Id, null) == to) sent.Add(q.Id);
+                                }
+                                if (sent.Count > 0) walk.Returns = sent;
+                            }
+                            result.Add(walk);
                         }
                     }
                 }
@@ -1591,6 +1604,20 @@ namespace Livay.Runtime
                 var next = state.Clone();
                 var pieces = state.Pieces.Clone();
                 pieces[cmd.Piece] = chosen.To;
+                if (chosen.Returns != null)
+                {
+                    foreach (var sent in chosen.Returns)
+                    {
+                        // Home is where the definition put it. A piece that started in
+                        // reserve returns to reserve — losing your progress loses all of it.
+                        string home = null;
+                        if (def.Pieces != null)
+                        {
+                            foreach (var q in def.Pieces) if (q.Id == sent) { home = q.Node; break; }
+                        }
+                        pieces[sent] = home;
+                    }
+                }
                 next.Pieces = pieces;
                 next.Pending = 0;
                 // Widening (contract matrix §6.13): nodeEffects already pays whoever occupies

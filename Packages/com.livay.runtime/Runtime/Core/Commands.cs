@@ -41,6 +41,8 @@ namespace Livay.Runtime
         [JsonProperty("index")] public int? Index;
         /// Piece id removed as a result; absent for non-capturing moves.
         [JsonProperty("captures")] public string Captures;
+        /// Piece ids sent back to their starting node (hitReturn) — removed from nothing.
+        [JsonProperty("returns")] public List<string> Returns;
         /// This move's rule declares chainCapture: a continuable capture keeps the turn.
         [JsonProperty("chain")] public bool? Chain;
         [JsonProperty("kind")] public string Kind;

@@ -312,6 +312,18 @@ namespace Livay.Runtime
             }
             CheckResourceKeys(check, "supply", def.Supply, resources);
 
+            // hitReturn on anything but a walk does nothing at all — the flag is read only
+            // where a pawn lands on a track. A silent no-op reads as "the rule is in there".
+            if (def.Moves != null)
+            {
+                for (var i = 0; i < def.Moves.Count; i++)
+                {
+                    if (def.Moves[i].HitReturn && def.Moves[i].Rule != "trackMove")
+                        bad("moves[" + i + "].hitReturn", def.Moves[i].Rule,
+                            "a rule that lands on a space — only trackMove reads this flag");
+                }
+            }
+
             // raceToGoal with nothing to read the goal off. Without params.nodes the
             // primitive falls back to a squareGrid far rank, and on any other topology that
             // returns false forever: the race never ends and nothing says why. The importer

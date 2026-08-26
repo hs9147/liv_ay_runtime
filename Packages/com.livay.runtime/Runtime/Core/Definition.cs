@@ -101,6 +101,10 @@ namespace Livay.Runtime
         /// `roll` only. Nullable on purpose: ABSENT means press-your-luck (the default),
         /// and a plain `bool` would default to false and silently turn every existing
         /// pig-style definition into a race roll.
+        /// `trackMove` only. Landing on an opposing pawn sends it back to where it
+        /// started — the node its `pieces[]` entry names. Contact's third outcome beside
+        /// removing the occupant and comparing ranks: the pawn loses its progress.
+        [JsonProperty("hitReturn")] public bool HitReturn;
         [JsonProperty("pressLuck")] public bool? PressLuck;
     }
 
