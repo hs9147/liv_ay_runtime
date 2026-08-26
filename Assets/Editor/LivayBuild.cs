@@ -48,14 +48,13 @@ public static class LivayBuild
         EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
         EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
 
-        // **스크립트 전용 빌드를 끈다.** 이 플래그는 BuildOptions와 별개로 에디터 설정에
-        // 남아 있고, 켜져 있으면 BuildPlayer가 관리 어셈블리만 다시 만든다. IL2CPP에서는
-        // 그게 아무 의미가 없다 — C#은 네이티브로 변환돼야 앱에 들어가므로, 바꾼 코드가
-        // 반영되지 않은 채 `result=Succeeded`가 나온다.
+        // 스크립트 전용 빌드를 명시적으로 끈다. 이 플래그는 BuildOptions와 별개로 에디터
+        // 설정에 남고, 켜져 있으면 BuildPlayer가 관리 어셈블리만 다시 만든다. 여기서 원하는
+        // 것은 언제나 온전한 export이므로 의도를 코드에 적어 둔다.
         //
-        // 실측(2026-08-26): 이 플래그가 켜진 줄 모르고 세 번 내보냈다. 세 번 다 "성공"이었고
-        // 세 번 다 바뀐 코드가 없었으며, 마지막에는 **libil2cpp.so가 아예 빠진 546MB 산출물**이
-        // 성공으로 나왔다. Bee 캐시를 지워도 같았다 — 캐시가 아니라 설정이었다.
+        // 정직 기록: 한때 이 플래그를 "바꾼 코드가 반영되지 않는" 원인으로 지목했는데
+        // **아니었다.** 원인은 export 산출물에 libil2cpp.so가 없는 것을 실패로 오해한
+        // 쪽이었다(아래 참조). 그 오해로 export를 세 번 더 돌렸다.
         EditorUserBuildSettings.buildScriptsOnly = false;
 
         var options = new BuildPlayerOptions
@@ -75,23 +74,25 @@ public static class LivayBuild
         Debug.Log($"[LivayBuild] result={summary.result} errors={summary.totalErrors} " +
                   $"warnings={summary.totalWarnings} time={summary.totalTime} out={summary.outputPath}");
 
-        // 리포트가 성공이어도 산출물을 확인한다. 위의 실측이 그 이유다 — 성공이라는
-        // 리포트와 게임이 돌지 않는 산출물이 함께 나올 수 있다.
+        // 리포트가 성공이어도 산출물을 확인한다 — 다만 **무엇을 확인해야 하는지 한 번
+        // 틀렸다.** 처음엔 libil2cpp.so를 찾았는데, Gradle 프로젝트로 내보낼 때 그 파일은
+        // 여기서 나오지 않는다: unityLibrary/build.gradle의 `buildIl2Cpp` 태스크가 앱을
+        // 빌드할 때 만든다. 그래서 없는 것이 정상이고, 그걸 실패로 읽어 export를 세 번
+        // 더 돌렸다.
+        //
+        // 이 단계가 낼 수 있는 것은 **il2cpp가 C#을 C++로 옮겼는가**까지다.
         if (summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded &&
             PlayerSettings.GetScriptingBackend(
                 UnityEditor.Build.NamedBuildTarget.Android) == ScriptingImplementation.IL2CPP)
         {
-            var jni = Path.Combine(output, "unityLibrary", "src", "main", "jniLibs");
-            var native = Directory.Exists(jni)
-                ? Directory.GetFiles(jni, "libil2cpp.so", SearchOption.AllDirectories)
-                : new string[0];
-            if (native.Length == 0)
+            var converted = Path.Combine(output, "unityLibrary", "src", "main",
+                                         "Il2CppOutputProject", "Source", "il2cppOutput");
+            if (!Directory.Exists(converted))
             {
-                Debug.LogError("[LivayBuild] 성공으로 끝났는데 libil2cpp.so가 없다 — IL2CPP " +
-                               "산출물이 만들어지지 않았다. 스크립트 전용 빌드이거나 빌드가 " +
-                               "중간에 건너뛰어졌다.");
+                Debug.LogError("[LivayBuild] 성공으로 끝났는데 il2cpp 변환 결과가 없다 — " +
+                               "바꾼 C#이 앱에 들어가지 않는다.");
                 if (Application.isBatchMode) EditorApplication.Exit(2);
-                else throw new Exception("[LivayBuild] export produced no libil2cpp.so");
+                else throw new Exception("[LivayBuild] export produced no il2cpp output");
             }
         }
 
