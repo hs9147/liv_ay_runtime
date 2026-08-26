@@ -98,6 +98,19 @@ namespace Livay.Runtime
         [JsonProperty("kind")] public string Kind;
         [JsonProperty("players")] public List<string> Players;
         [JsonProperty("params")] public StepParams Params;
+        /// `roll` only. Nullable on purpose: ABSENT means press-your-luck (the default),
+        /// and a plain `bool` would default to false and silently turn every existing
+        /// pig-style definition into a race roll.
+        [JsonProperty("pressLuck")] public bool? PressLuck;
+    }
+
+    /// Axis A/E — the track a `trackMove` walks (contract matrix §6.13). A nodeGraph's
+    /// edges are undirected and its nodes carry no coordinates, so "advance n spaces" has
+    /// nothing to read a direction from; the order is declared here.
+    public class TrackDef
+    {
+        [JsonProperty("order")] public List<string> Order;
+        [JsonProperty("loop")] public bool Loop;
     }
 
     public class CardDef
@@ -120,6 +133,9 @@ namespace Livay.Runtime
     public class NParams
     {
         [JsonProperty("n")] public int? N;
+        /// `raceToGoal` only: the goal as a node set. Without it the primitive reads a
+        /// squareGrid far rank, which a coordinate-less nodeGraph cannot express.
+        [JsonProperty("nodes")] public List<string> Nodes;
     }
 
     public class SubCondition
@@ -227,6 +243,7 @@ namespace Livay.Runtime
         [JsonProperty("sequence")] public SequenceDef Sequence;
         [JsonProperty("rounds")] public int? Rounds;
         [JsonProperty("objectives")] public List<ObjectiveDef> Objectives;
+        [JsonProperty("track")] public TrackDef Track;
         [JsonProperty("actionDice")] public ActionDiceDef ActionDice;
         [JsonProperty("production")] public List<ProductionDef> Production;
         [JsonProperty("nodeEffects")] public OrderedMap<List<EffectDef>> NodeEffects;

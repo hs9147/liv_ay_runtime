@@ -129,8 +129,23 @@ namespace Livay.Runtime
         }
 
         /// True when `player` has a piece on the far rank relative to their facing.
-        public static bool RaceToGoal(GameDefinition def, GameState state, string player)
+        public static bool RaceToGoal(GameDefinition def, GameState state, string player,
+                                      List<string> goalNodes = null)
         {
+            // Widening (contract matrix §6.13): the goal named as a node set. A nodeGraph
+            // has no coordinates, so a track's finish cannot be a far rank — but the
+            // question is the same one, asked of a different topology.
+            if (goalNodes != null && goalNodes.Count > 0)
+            {
+                var goal = new HashSet<string>(goalNodes);
+                var ownerByPiece = Board.OwnerMap(def);
+                foreach (var entry in state.Pieces)
+                {
+                    if (entry.Value == null || ownerByPiece.GetOr(entry.Key, null) != player) continue;
+                    if (goal.Contains(entry.Value)) return true;
+                }
+                return false;
+            }
             if (def.Board == null || def.Board.Type != "squareGrid") return false;
             var goalY = Board.Facing(def, player) > 0 ? def.Board.Height - 1 : 0;
             var board = Board.Build(def, state);

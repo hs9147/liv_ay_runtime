@@ -312,6 +312,24 @@ namespace Livay.Runtime
             }
             CheckResourceKeys(check, "supply", def.Supply, resources);
 
+            // A track made of nodes the board does not have is a walk off the edge.
+            if (def.Track != null && def.Track.Order != null)
+            {
+                for (var i = 0; i < def.Track.Order.Count; i++) node("track.order[" + i + "]", def.Track.Order[i]);
+            }
+            // A goal node that does not exist can never be reached, so the race silently
+            // has no winner — the symptomless failure a ruleless transform target makes.
+            if (def.WinConditions != null)
+            {
+                for (var i = 0; i < def.WinConditions.Count; i++)
+                {
+                    var wp = def.WinConditions[i].Params;
+                    if (wp == null || wp.Nodes == null) continue;
+                    for (var j = 0; j < wp.Nodes.Count; j++)
+                        node("winConditions[" + i + "].params.nodes[" + j + "]", wp.Nodes[j]);
+                }
+            }
+
             if (def.NodeEffects != null)
             {
                 foreach (var entry in def.NodeEffects)

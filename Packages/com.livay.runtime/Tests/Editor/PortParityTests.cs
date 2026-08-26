@@ -8,6 +8,7 @@
 // happened to do.
 
 using System.Collections.Generic;
+using System.Linq;
 using Livay.Runtime;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -192,6 +193,123 @@ namespace Livay.Runtime.Tests
         }
 
         // A two-square board where A stacks a second piece onto r0c0 and B can take it.
+        // ------------------------------------------------------------------ trackMove
+
+        // The Golden Replay corpus walks a track but never OVERSHOOTS one: seed 42 happens
+        // to land a1 exactly on n10. The clamp is therefore unexercised by the suite, and
+        // it is the branch a race deadlocks on if the port gets it wrong.
+
+        [Test]
+        public void AWalkPastTheEndStopsOnTheEnd()
+        {
+            var def = DefinitionLoader.Assert(RaceDefinition);
+            var state = Engine.CreateInitialState(def);
+            state.Pieces["a1"] = "n8";
+            state.Pending = 4; // n8 + 4 would be n12, and there is no n12
+
+            var moves = Engine.LegalMovesFor(def, state, "A");
+            Assert.That(moves.Count, Is.EqualTo(1));
+            Assert.That(moves[0].To, Is.EqualTo("n10"));
+        }
+
+        [Test]
+        public void ALoopWrapsPastTheLastSpaceAndACompleteLapIsStillAWalk()
+        {
+            var def = DefinitionLoader.Assert(LoopDefinition);
+            var state = Engine.CreateInitialState(def);
+
+            state.Pieces["a1"] = "s4";
+            state.Pending = 3; // wraps: s4 -> s5 -> s0 -> s1
+            Assert.That(Engine.LegalMovesFor(def, state, "A")[0].To, Is.EqualTo("s1"));
+
+            state.Pieces["a1"] = "s5";
+            state.Pending = 6; // a full lap on a six-space loop — a real move, not a no-op
+            Assert.That(Engine.LegalMovesFor(def, state, "A")[0].To, Is.EqualTo("s5"));
+        }
+
+        [Test]
+        public void ARaceRollIsNotOfferedAgainWhileADistanceIsStanding()
+        {
+            // Pig rolls on top of a standing pending; that IS press-your-luck. A distance
+            // waiting to be spent is the opposite — a second roll would discard it.
+            var def = DefinitionLoader.Assert(RaceDefinition);
+            var state = Engine.CreateInitialState(def);
+            Assert.That(Engine.LegalMovesFor(def, state, "A")[0].Rule, Is.EqualTo("roll"));
+
+            state.Pending = 3;
+            var moves = Engine.LegalMovesFor(def, state, "A");
+            Assert.That(moves.Any(m => m.Rule == "roll"), Is.False);
+            Assert.That(moves.All(m => m.Rule == "trackMove"));
+        }
+
+        [Test]
+        public void ATrackOrAGoalNamingAMissingNodeIsRejected()
+        {
+            // Both failures are symptomless at run time: the pawn stands nowhere, or the
+            // race simply never ends.
+            // Note a real divergence in shape, not in verdict: the reference keeps
+            // checkReferences separate from assertDefinition (the studio lints each path
+            // and shows them), while this loader folds the check into Assert and refuses
+            // the definition outright. Both reject; only the caller's ergonomics differ.
+            var broken = JObject.Parse(RaceDefinition);
+            broken["track"]["order"][3] = "ghost";
+            Assert.That(() => DefinitionLoader.Assert(broken.ToString()),
+                Throws.TypeOf<EngineError>().With.Message.Contains("track.order[3]"));
+
+            broken = JObject.Parse(RaceDefinition);
+            broken["winConditions"][0]["params"]["nodes"][0] = "n99";
+            Assert.That(() => DefinitionLoader.Assert(broken.ToString()),
+                Throws.TypeOf<EngineError>().With.Message.Contains("winConditions[0].params.nodes[0]"));
+        }
+
+        private const string RaceDefinition = @"{
+          ""schemaVersion"": ""1.0.0"",
+          ""id"": ""parity-race"",
+          ""metadata"": { ""name"": { ""ko"": ""파리티 경주"" } },
+          ""board"": {
+            ""type"": ""nodeGraph"",
+            ""nodes"": [""n0"",""n1"",""n2"",""n3"",""n4"",""n5"",""n6"",""n7"",""n8"",""n9"",""n10""],
+            ""edges"": [[""n0"",""n1""],[""n1"",""n2""],[""n2"",""n3""],[""n3"",""n4""],[""n4"",""n5""],
+                        [""n5"",""n6""],[""n6"",""n7""],[""n7"",""n8""],[""n8"",""n9""],[""n9"",""n10""]]
+          },
+          ""players"": [""A"", ""B""],
+          ""turn"": { ""order"": [""A"", ""B""], ""mode"": ""sequential"" },
+          ""pieces"": [{ ""id"": ""a1"", ""owner"": ""A"", ""node"": ""n0"" }],
+          ""track"": { ""order"": [""n0"",""n1"",""n2"",""n3"",""n4"",""n5"",""n6"",""n7"",""n8"",""n9"",""n10""] },
+          ""rngSeed"": 42,
+          ""moves"": [
+            { ""id"": ""roll"", ""rule"": ""roll"", ""pressLuck"": false },
+            { ""id"": ""walk"", ""rule"": ""trackMove"" }
+          ],
+          ""winConditions"": [
+            { ""primitive"": ""raceToGoal"", ""subject"": ""lastMoved"", ""outcome"": ""subjectWins"",
+              ""params"": { ""nodes"": [""n10""] } }
+          ]
+        }";
+
+        private const string LoopDefinition = @"{
+          ""schemaVersion"": ""1.0.0"",
+          ""id"": ""parity-loop"",
+          ""metadata"": { ""name"": { ""ko"": ""파리티 순환"" } },
+          ""board"": {
+            ""type"": ""nodeGraph"",
+            ""nodes"": [""s0"",""s1"",""s2"",""s3"",""s4"",""s5""],
+            ""edges"": [[""s0"",""s1""],[""s1"",""s2""],[""s2"",""s3""],[""s3"",""s4""],[""s4"",""s5""],[""s5"",""s0""]]
+          },
+          ""players"": [""A"", ""B""],
+          ""turn"": { ""order"": [""A"", ""B""], ""mode"": ""sequential"" },
+          ""pieces"": [{ ""id"": ""a1"", ""owner"": ""A"", ""node"": ""s0"" }],
+          ""track"": { ""order"": [""s0"",""s1"",""s2"",""s3"",""s4"",""s5""], ""loop"": true },
+          ""rngSeed"": 7,
+          ""moves"": [
+            { ""id"": ""roll"", ""rule"": ""roll"", ""pressLuck"": false },
+            { ""id"": ""walk"", ""rule"": ""trackMove"" }
+          ],
+          ""winConditions"": [
+            { ""primitive"": ""threshold"", ""subject"": ""lastMoved"", ""outcome"": ""subjectWins"", ""params"": { ""n"": 5 } }
+          ]
+        }";
+
         private const string StackedDefinition = @"{
           ""schemaVersion"": ""1.0.0"",
           ""id"": ""digit-ids"",

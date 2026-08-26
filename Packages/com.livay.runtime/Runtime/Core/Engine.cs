@@ -178,7 +178,8 @@ namespace Livay.Runtime
             if (def.RngSeed.HasValue)
             {
                 if (!state.Rng.HasValue) state.Rng = def.RngSeed.Value;
-                if (AnyMove(def, m => m.Rule == "roll" || m.Rule == "hold")) state.Pending = 0;
+                if (AnyMove(def, m => m.Rule == "roll" || m.Rule == "hold" || m.Rule == "trackMove"))
+                    state.Pending = 0;
             }
             if (def.ActionDice != null)
             {
@@ -395,7 +396,35 @@ namespace Livay.Runtime
                     }
                 }
                 else if (mv.Rule == "pass") result.Add(new LegalMove { Rule = "pass" });
-                else if (mv.Rule == "roll") result.Add(new LegalMove { Rule = "roll" });
+                else if (mv.Rule == "roll")
+                {
+                    // Press-your-luck rolls again on top of a standing pending — that IS the
+                    // game. A race roll does not: the value is a distance waiting to be
+                    // spent, so rolling twice would silently discard the first roll.
+                    if (mv.PressLuck != false || (state.Pending ?? 0) == 0)
+                        result.Add(new LegalMove { Rule = "roll" });
+                }
+                else if (mv.Rule == "trackMove")
+                {
+                    var steps = state.Pending ?? 0;
+                    if (steps > 0 && def.Track != null)
+                    {
+                        foreach (var p in pieces)
+                        {
+                            if (p.Owner != player) continue;
+                            var from = state.Pieces.GetOr(p.Id, null);
+                            if (from == null) continue;
+                            var to = TrackAdvance(def.Track, from, steps);
+                            // Landing where you started means two different things. On a
+                            // looping track it is a full lap — a real walk, and refusing it
+                            // deadlocks the game whenever the die matches the lap length. On
+                            // a finite track it can only mean the pawn is already on the
+                            // finish with nowhere left to go.
+                            if (to != null && (def.Track.Loop || to != from))
+                                result.Add(new LegalMove { Rule = "trackMove", Piece = p.Id, To = to });
+                        }
+                    }
+                }
                 else if (mv.Rule == "hold") result.Add(new LegalMove { Rule = "hold" });
                 else if (mv.Rule == "draw")
                 {
@@ -1058,7 +1087,8 @@ namespace Livay.Runtime
                     {
                         points[player] = points.GetOr(player, 0) + obj.Points * Primitives.AdjacentPairs(def, next, player);
                     }
-                    else if (LeafHolds(def, next, obj.Primitive, player, n))
+                    else if (LeafHolds(def, next, obj.Primitive, player, n,
+                                       obj.Params != null ? obj.Params.Nodes : null))
                     {
                         points[player] = points.GetOr(player, 0) + obj.Points;
                     }
@@ -1092,14 +1122,28 @@ namespace Livay.Runtime
 
         // ---------------------------------------------------------------- primitives
 
-        private static bool LeafHolds(GameDefinition def, GameState state, string primitive, string player, int? n)
+        /// Walk `steps` spaces from `from`. A looping track wraps; otherwise a walk that
+        /// would pass the end stops ON the end — refusing it deadlocks a race the moment a
+        /// pawn is closer to the finish than the die can land on it.
+        private static string TrackAdvance(TrackDef track, string from, int steps)
+        {
+            var at = track.Order.IndexOf(from);
+            if (at < 0) return null;
+            var raw = at + steps;
+            if (!track.Loop) return track.Order[System.Math.Min(raw, track.Order.Count - 1)];
+            var n = track.Order.Count;
+            return track.Order[((raw % n) + n) % n];
+        }
+
+        private static bool LeafHolds(GameDefinition def, GameState state, string primitive, string player, int? n,
+                                      List<string> goalNodes = null)
         {
             switch (primitive)
             {
                 case "noLegalMoves": return Primitives.NoLegalMoves(def, state, player);
                 case "lineOfN": return Primitives.LineOfN(def, state, player, n ?? 0);
                 case "elimination": return Primitives.Elimination(def, state, player);
-                case "raceToGoal": return Primitives.RaceToGoal(def, state, player);
+                case "raceToGoal": return Primitives.RaceToGoal(def, state, player, goalNodes);
                 case "isThreatened": return Primitives.IsThreatened(def, state, player);
                 case "threshold": return n.HasValue && state.Points.GetOrDefault(player, 0) >= n.Value;
                 case "teamElimination": return Primitives.TeamElimination(def, state, player);
@@ -1127,13 +1171,15 @@ namespace Livay.Runtime
                 if (wc.Of == null) return true;
                 foreach (var s in wc.Of)
                 {
-                    var v = LeafHolds(def, state, s.Primitive, player, s.Params != null ? s.Params.N : null);
+                    var v = LeafHolds(def, state, s.Primitive, player, s.Params != null ? s.Params.N : null,
+                                      s.Params != null ? s.Params.Nodes : null);
                     if (s.Not) v = !v;
                     if (!v) return false;
                 }
                 return true;
             }
-            return LeafHolds(def, state, wc.Primitive, player, wc.Params != null ? wc.Params.N : null);
+            return LeafHolds(def, state, wc.Primitive, player, wc.Params != null ? wc.Params.N : null,
+                             wc.Params != null ? wc.Params.Nodes : null);
         }
 
         private static GameState EvaluateWin(GameDefinition def, GameState state, string lastMoved)
@@ -1515,6 +1561,16 @@ namespace Livay.Runtime
                 var die = (int)(rng % 6u) + 1;
                 var next = state.Clone();
                 next.Rng = rng;
+                var rollRule = def.Moves.FirstOrDefault(m => m.Rule == "roll");
+                if (rollRule != null && rollRule.PressLuck == false)
+                {
+                    // No bust and no banking: the value is a distance, and the turn stays
+                    // with the roller because a `trackMove` still has to spend it.
+                    next.Status = "playing";
+                    next.Winner = null;
+                    next.Pending = die;
+                    return EvaluateWin(def, next, mover);
+                }
                 if (die == 1)
                 {
                     next.Pending = 0; // bust: lose the turn's pending, pass
@@ -1525,6 +1581,24 @@ namespace Livay.Runtime
                 next.Winner = null;
                 next.Pending = (state.Pending ?? 0) + die;
                 return EvaluateWin(def, next, mover);
+            }
+
+            if (cmd.Type == "trackMove")
+            {
+                var chosen = LegalMovesFor(def, state, mover)
+                    .FirstOrDefault(m => m.Rule == "trackMove" && m.Piece == cmd.Piece);
+                if (chosen == null) throw new EngineError("ILLEGAL_MOVE");
+                var next = state.Clone();
+                var pieces = state.Pieces.Clone();
+                pieces[cmd.Piece] = chosen.To;
+                next.Pieces = pieces;
+                next.Pending = 0;
+                // Widening (contract matrix §6.13): nodeEffects already pays whoever occupies
+                // a space — until now only a `place` could put them there. A ladder, a rent, a
+                // reward for landing: the space carries it, and arriving is arriving.
+                var arrived = def.NodeEffects.GetOrDefault(chosen.To, null);
+                if (arrived != null) ApplyEffects(def, next, mover, arrived, cmd.Piece, null);
+                return Advance(def, state, next, mover, false);
             }
 
             if (cmd.Type == "hold")
