@@ -312,6 +312,21 @@ namespace Livay.Runtime
             }
             CheckResourceKeys(check, "supply", def.Supply, resources);
 
+            // A rule that walks a track, in a definition that declares none. Symptomless at
+            // run time and exactly the shape the importer produced once trackMove entered
+            // its vocabulary: the roll is offered, the distance lands in pending, and there
+            // is no walk to spend it on — legal moves go empty and turn one deadlocks. Same
+            // standing as requiresDie needing a face of actionDice.faces.
+            if (def.Track == null && def.Moves != null)
+            {
+                for (var i = 0; i < def.Moves.Count; i++)
+                {
+                    if (def.Moves[i].Rule == "trackMove")
+                        bad("moves[" + i + "].rule", "trackMove",
+                            "a walkable rule — the definition declares no track");
+                }
+            }
+
             // A track made of nodes the board does not have is a walk off the edge.
             if (def.Track != null && def.Track.Order != null)
             {

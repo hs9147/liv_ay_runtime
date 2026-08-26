@@ -262,6 +262,17 @@ namespace Livay.Runtime.Tests
                 Throws.TypeOf<EngineError>().With.Message.Contains("winConditions[0].params.nodes[0]"));
         }
 
+        [Test]
+        public void ARuleThatWalksATrackNeedsOne()
+        {
+            // The importer produced exactly this once trackMove entered its vocabulary:
+            // roll offered, distance banked, no walk to spend it on.
+            var trackless = JObject.Parse(RaceDefinition);
+            trackless.Remove("track");
+            Assert.That(() => DefinitionLoader.Assert(trackless.ToString()),
+                Throws.TypeOf<EngineError>().With.Message.Contains("declares no track"));
+        }
+
         private const string RaceDefinition = @"{
           ""schemaVersion"": ""1.0.0"",
           ""id"": ""parity-race"",
