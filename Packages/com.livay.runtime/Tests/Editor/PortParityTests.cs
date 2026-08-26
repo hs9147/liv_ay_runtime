@@ -247,10 +247,9 @@ namespace Livay.Runtime.Tests
         {
             // Both failures are symptomless at run time: the pawn stands nowhere, or the
             // race simply never ends.
-            // Note a real divergence in shape, not in verdict: the reference keeps
-            // checkReferences separate from assertDefinition (the studio lints each path
-            // and shows them), while this loader folds the check into Assert and refuses
-            // the definition outright. Both reject; only the caller's ergonomics differ.
+            // Both engines fold the reference pass into their assert (the reference's
+            // validateDefinition runs checkReferences too) and both also export the pass
+            // on its own, which is what the studio lints with. No divergence here.
             var broken = JObject.Parse(RaceDefinition);
             broken["track"]["order"][3] = "ghost";
             Assert.That(() => DefinitionLoader.Assert(broken.ToString()),
@@ -271,6 +270,18 @@ namespace Livay.Runtime.Tests
             trackless.Remove("track");
             Assert.That(() => DefinitionLoader.Assert(trackless.ToString()),
                 Throws.TypeOf<EngineError>().With.Message.Contains("declares no track"));
+        }
+
+        [Test]
+        public void ARaceNeedsAGoalThePrimitiveCanRead()
+        {
+            // What the deployed importer actually produced on its first run: params {n: 9}
+            // on a nodeGraph. `n` means nothing to raceToGoal, so it falls back to a
+            // squareGrid far rank, returns false forever, and the race never ends.
+            var broken = JObject.Parse(RaceDefinition);
+            broken["winConditions"][0]["params"] = JObject.Parse("{\"n\": 9}");
+            Assert.That(() => DefinitionLoader.Assert(broken.ToString()),
+                Throws.TypeOf<EngineError>().With.Message.Contains("no far rank"));
         }
 
         private const string RaceDefinition = @"{

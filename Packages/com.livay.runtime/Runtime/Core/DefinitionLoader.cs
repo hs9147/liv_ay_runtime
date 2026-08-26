@@ -312,6 +312,41 @@ namespace Livay.Runtime
             }
             CheckResourceKeys(check, "supply", def.Supply, resources);
 
+            // raceToGoal with nothing to read the goal off. Without params.nodes the
+            // primitive falls back to a squareGrid far rank, and on any other topology that
+            // returns false forever: the race never ends and nothing says why. The importer
+            // produced exactly this on its first deployed run — params {n: 9} on a
+            // nodeGraph, where `n` means nothing to this primitive.
+            System.Action<string, NParams> goalless = (path, prms) =>
+            {
+                if (prms != null && prms.Nodes != null && prms.Nodes.Count > 0) return;
+                if (def.Board != null && def.Board.Type == "squareGrid") return;
+                bad(path, "raceToGoal",
+                    "a readable goal — the board is no squareGrid, so there is no far rank, and params.nodes is absent");
+            };
+            if (def.WinConditions != null)
+            {
+                for (var i = 0; i < def.WinConditions.Count; i++)
+                {
+                    var wc = def.WinConditions[i];
+                    if (wc.Primitive == "raceToGoal") goalless("winConditions[" + i + "].primitive", wc.Params);
+                    if (wc.Of == null) continue;
+                    for (var j = 0; j < wc.Of.Count; j++)
+                    {
+                        if (wc.Of[j].Primitive == "raceToGoal")
+                            goalless("winConditions[" + i + "].of[" + j + "].primitive", wc.Of[j].Params);
+                    }
+                }
+            }
+            if (def.Objectives != null)
+            {
+                for (var i = 0; i < def.Objectives.Count; i++)
+                {
+                    if (def.Objectives[i].Primitive == "raceToGoal")
+                        goalless("objectives[" + i + "].primitive", def.Objectives[i].Params);
+                }
+            }
+
             // A rule that walks a track, in a definition that declares none. Symptomless at
             // run time and exactly the shape the importer produced once trackMove entered
             // its vocabulary: the roll is offered, the distance lands in pending, and there
