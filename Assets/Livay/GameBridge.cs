@@ -81,14 +81,36 @@ public class GameBridge : MonoBehaviour
     // Flutter → Unity
     // ---------------------------------------------------------------
 
-    /// 안드로이드 백 키는 KeyCode.Escape로 온다. **Unity는 그것을 스스로 처리하지
-    /// 않는다** — 실측에서 백 키를 눌러도 아무 일이 없었고, 게임에 들어가면 앱을
-    /// 죽이는 것 말고 나갈 길이 없었다(UnityPlayerGameActivity의 moveTaskToBack은
-    /// 백 키가 아니라 onUnityPlayerUnloaded의 처리다).
+    /// **백 키가 앱을 죽이는 것을 막으려는 자리 — 아직 절반만 막는다.**
     ///
-    /// 여기서 Activity를 닫지는 않는다. QuitGame이 quit 이벤트를 올리면 화면이 그것을
-    /// 받아 뒤로 가고, 그 dispose가 호스트의 quit()을 불러 Activity를 끝낸다 — 한
-    /// 바퀴가 이미 깔려 있고 시작점만 없었다.
+    /// 실측(2026-08-27, GameActivity + enableOnBackInvokedCallback=true, 에뮬레이터):
+    ///
+    ///   1회차 나가기: `wantsToQuit`도 `Escape`도 뜨지 않는다. 백 키를 GameActivity가
+    ///                자기 콜백으로 처리하고, 그 결과로 호스트 쪽 경로가 돌아
+    ///                `UnityPlayer.unload()`까지 간다. 프로세스가 산다.
+    ///   2회차 나가기: `wantsToQuit`이 뜬다. **false를 돌려줘도 35ms 뒤
+    ///                `Quitting process`가 찍히고 앱이 죽는다** — 거부권이 먹지 않는다.
+    ///
+    /// 그래서 이 핸들러는 지금 증상을 고치지 못한다. 남겨 두는 이유는 둘이다:
+    /// 두 회차가 서로 다른 경로로 간다는 것을 이 로그가 보여 줬고, 다음 시도가
+    /// 어디서부터 갈라지는지 알려면 이 자리가 있어야 한다.
+    ///
+    /// 판을 내리는 것과 프로세스를 죽이는 것은 다른 일이다. QuitGame이 quit 이벤트를
+    /// 올리면 화면이 뒤로 가고 호스트가 게임을 내린다 — 백 키가 원하는 것은 그쪽이다.
+    void OnEnable() { Application.wantsToQuit += OnWantsToQuit; }
+    void OnDisable() { Application.wantsToQuit -= OnWantsToQuit; }
+
+    bool OnWantsToQuit()
+    {
+        Debug.Log("[GameBridge] quit requested — 게임만 내리고 프로세스는 유지한다");
+        QuitGame("");
+        return false;
+    }
+
+    /// 안드로이드 백 키가 Escape로 오는 경로. **이 기기에서는 한 번도 뜨지 않았다** —
+    /// enableOnBackInvokedCallback이 켜져 있어 백 키가 키 이벤트로 내려오지 않는다.
+    /// 그 값이 꺼진 조합에서는 이쪽으로 오므로 남겨 둔다. 두 경로가 겹쳐 불려도
+    /// QuitGame은 안전하다(_bootGo가 이미 null이다).
     void Update()
     {
         if (Input.GetKeyDown(KeyCode.Escape)) QuitGame("");
