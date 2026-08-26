@@ -10,7 +10,10 @@ namespace Livay.Runtime.Presentation
     public class HighlightManager : MonoBehaviour
     {
         [Tooltip("Y offset above board surface.")]
-        public float YOffset = 0.02f;
+        // 판의 윗면이 y=0이다(BoardRenderer가 타일 중심을 -Thickness/2에 둔다). 0.02는
+        // 너무 얇아 깊이 정밀도에서 판에 묻혔다 — 원반 아홉 개가 만들어졌는데 화면에는
+        // 아무것도 없었다. 눈에 띄게 띄운다.
+        public float YOffset = 0.12f;
 
         static readonly Color HighlightColor = new Color(1f, 0.85f, 0f, 0.8f);
 
@@ -30,11 +33,12 @@ namespace Livay.Runtime.Presentation
                 go.name = Prefix + lm.To;
                 go.transform.SetParent(transform);
                 go.transform.position = new Vector3(pos.x, YOffset, pos.y);
-                go.transform.localScale = new Vector3(0.75f, 0.01f, 0.75f);
+                go.transform.localScale = new Vector3(0.62f, 0.03f, 0.62f);
 
-                var r = go.GetComponent<Renderer>();
-                r.material = new Material(Shader.Find("Standard"));
-                r.material.color = HighlightColor;
+                // Standard로 칠하던 자리다. 빌드에서 그 셰이더가 스트리핑되면
+                // Shader.Find가 null을 주고 하이라이트가 **하나도 그려지지 않는다** —
+                // 실측에서 돌을 놓을 자리가 보이지 않았다.
+                UnlitPaint.Apply(go.GetComponent<Renderer>(), HighlightColor);
 
                 _markers.Add(go);
             }

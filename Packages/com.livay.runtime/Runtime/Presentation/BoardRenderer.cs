@@ -39,17 +39,6 @@ namespace Livay.Runtime.Presentation
 
         /// 빌드에 남아 있는 unlit 셰이더. 없으면 null — 그때는 기본 머티리얼로 두고,
         /// 색이 이상해도 판의 모양과 위치는 볼 수 있게 한다.
-        static Shader UnlitShader()
-        {
-            if (_unlitSearched) return _unlit;
-            _unlitSearched = true;
-            _unlit = Shader.Find("Unlit/Color") ?? Shader.Find("Sprites/Default");
-            if (_unlit == null)
-                Debug.LogWarning("[BoardRenderer] unlit 셰이더가 빌드에 없다 — 타일 색이 " +
-                                 "기본값으로 나온다. GraphicsSettings의 Always Included Shaders를 보라.");
-            return _unlit;
-        }
-
         /// 판을 다시 세운다. 이미 세운 것이 있으면 걷어낸다 — 게임을 바꿔 실행할 때
         /// 옛 판이 남아 두 판이 겹치는 것을 막는다.
         public void Render(GameDefinition def, GameState state)
@@ -88,9 +77,7 @@ namespace Livay.Runtime.Presentation
                     //
                     // 타일은 평면이라 조명 계산이 필요 없다. Unlit이면 조명 설정에도
                     // 기대지 않는다(Bootstrap 씬에는 조명도 없었다).
-                    var unlit = UnlitShader();
-                    if (unlit != null) renderer.material = new Material(unlit);
-                    renderer.material.color = ColorFor(board, pair.Key, square);
+                    UnlitPaint.Apply(renderer, ColorFor(board, pair.Key, square));
                 }
 
                 _tiles.Add(tile);
@@ -152,9 +139,16 @@ namespace Livay.Runtime.Presentation
             var hTan = vTan * Mathf.Max(cam.aspect, 0.01f);
             var distance = Mathf.Max(half / vTan, half / hTan);
             var target = new Vector3(center.x, 0f, center.y);
+            // 이 방향으로 카메라를 **뒤로 물린다**. Vector3.back을 pitch만큼 숙이면
+            // (0, +sin, -cos)이 되므로, 그만큼 더한 자리가 판 위에서 앞쪽이다.
+            //
+            // 실측(2026-08-26): 여기서 빼고 있었다. 카메라가 판 **아래**로 내려가
+            // 올려다보는 그림이 됐고, 판은 (뒤집힌 사다리꼴로) 보이는데 그 위에 놓인
+            // 말과 하이라이트는 판에 가려 하나도 보이지 않았다. 판이 보이니 렌더링이
+            // 됐다고 읽기 쉬운 종류의 실패다.
             var back = Quaternion.Euler(pitch, 0f, 0f) * Vector3.back;
 
-            cam.transform.position = target - back * distance;
+            cam.transform.position = target + back * distance;
             cam.transform.LookAt(target);
         }
 

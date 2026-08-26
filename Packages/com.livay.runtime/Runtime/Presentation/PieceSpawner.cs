@@ -187,11 +187,7 @@ namespace Livay.Runtime.Presentation
         /// **말이 통째로 마젠타로 나온다**(판이 겪은 것과 같은 실패). Unlit으로 칠한다.
         static void Paint(GameObject go, string owner, GameDefinition def)
         {
-            var renderer = go.GetComponent<Renderer>();
-            if (renderer == null) return;
-            var unlit = UnlitShader();
-            if (unlit != null) renderer.material = new Material(unlit);
-            renderer.material.color = OwnerColor(owner, def);
+            UnlitPaint.Apply(go.GetComponent<Renderer>(), OwnerColor(owner, def));
         }
 
         /// 첫 번째 플레이어가 흰 돌, 두 번째가 검은 돌 — 판 위의 관습 그대로다.
@@ -213,20 +209,6 @@ namespace Livay.Runtime.Presentation
                 if (index >= 0) return OwnerPalette[index % OwnerPalette.Length];
             }
             return new Color(0.6f, 0.6f, 0.6f);
-        }
-
-        static Shader _unlit;
-        static bool _unlitSearched;
-
-        static Shader UnlitShader()
-        {
-            if (_unlitSearched) return _unlit;
-            _unlitSearched = true;
-            _unlit = Shader.Find("Unlit/Color") ?? Shader.Find("Sprites/Default");
-            if (_unlit == null)
-                Debug.LogWarning("[PieceSpawner] unlit 셰이더가 빌드에 없다 — 말 색이 기본값으로 " +
-                                 "나온다. GraphicsSettings의 Always Included Shaders를 보라.");
-            return _unlit;
         }
 
         public bool TryGetPieceId(GameObject go, out string pieceId)
