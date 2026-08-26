@@ -48,6 +48,16 @@ public static class LivayBuild
         EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
         EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
 
+        // **스크립트 전용 빌드를 끈다.** 이 플래그는 BuildOptions와 별개로 에디터 설정에
+        // 남아 있고, 켜져 있으면 BuildPlayer가 관리 어셈블리만 다시 만든다. IL2CPP에서는
+        // 그게 아무 의미가 없다 — C#은 네이티브로 변환돼야 앱에 들어가므로, 바꾼 코드가
+        // 반영되지 않은 채 `result=Succeeded`가 나온다.
+        //
+        // 실측(2026-08-26): 이 플래그가 켜진 줄 모르고 세 번 내보냈다. 세 번 다 "성공"이었고
+        // 세 번 다 바뀐 코드가 없었으며, 마지막에는 **libil2cpp.so가 아예 빠진 546MB 산출물**이
+        // 성공으로 나왔다. Bee 캐시를 지워도 같았다 — 캐시가 아니라 설정이었다.
+        EditorUserBuildSettings.buildScriptsOnly = false;
+
         var options = new BuildPlayerOptions
         {
             scenes = new[] { BootstrapScene },
@@ -64,6 +74,26 @@ public static class LivayBuild
         // 결과를 한 줄로 남긴다. 배치 모드에서는 이 줄이 유일한 보고다.
         Debug.Log($"[LivayBuild] result={summary.result} errors={summary.totalErrors} " +
                   $"warnings={summary.totalWarnings} time={summary.totalTime} out={summary.outputPath}");
+
+        // 리포트가 성공이어도 산출물을 확인한다. 위의 실측이 그 이유다 — 성공이라는
+        // 리포트와 게임이 돌지 않는 산출물이 함께 나올 수 있다.
+        if (summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded &&
+            PlayerSettings.GetScriptingBackend(
+                UnityEditor.Build.NamedBuildTarget.Android) == ScriptingImplementation.IL2CPP)
+        {
+            var jni = Path.Combine(output, "unityLibrary", "src", "main", "jniLibs");
+            var native = Directory.Exists(jni)
+                ? Directory.GetFiles(jni, "libil2cpp.so", SearchOption.AllDirectories)
+                : new string[0];
+            if (native.Length == 0)
+            {
+                Debug.LogError("[LivayBuild] 성공으로 끝났는데 libil2cpp.so가 없다 — IL2CPP " +
+                               "산출물이 만들어지지 않았다. 스크립트 전용 빌드이거나 빌드가 " +
+                               "중간에 건너뛰어졌다.");
+                if (Application.isBatchMode) EditorApplication.Exit(2);
+                else throw new Exception("[LivayBuild] export produced no libil2cpp.so");
+            }
+        }
 
         if (summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
         {
