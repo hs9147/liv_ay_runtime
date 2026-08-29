@@ -119,6 +119,20 @@ public class GameBridge : MonoBehaviour
     // Called via UnitySendMessage("GameBridge", "LaunchGame", json).
     public void LaunchGame(string json)
     {
+        // 앞 판을 지켜보던 WaitForReady를 먼저 세운다. 그것이 보는 것은 지역 변수가
+        // 아니라 `_bootGo` 필드라, 여기서 새 판을 넣으면 **옛 코루틴이 새 판을 보며
+        // 계속 돈다.** 그러면 둘 중 하나가 일어난다: ready가 두 번 가거나, 옛
+        // 코루틴의 30초 시계가 먼저 끝나 멀쩡히 뜬 게임 위에 "timeout waiting for
+        // game"이 덮인다(universe의 game_play_screen이 error를 실패 화면으로 그린다).
+        //
+        // 재실행은 예외 경로가 아니다 — 호스트는 Activity가 살아 있으면 인텐트 대신
+        // LaunchGame 메시지를 보내고(GameHostPlugin.launchGame), 화면을 벗어날 때
+        // 보내는 QuitGame은 기다려 주지 않는다. 두 개가 같은 프레임에 닿으면
+        // QuitGame이 null로 바꾼 것을 옛 코루틴이 보기 전에 새 판이 들어선다.
+        //
+        // 이 컴포넌트가 시작하는 코루틴은 WaitForReady뿐이라 전부 세워도 안전하다.
+        StopAllCoroutines();
+
         if (_bootGo != null)
             Destroy(_bootGo);
 
