@@ -60,3 +60,24 @@ ProjectSettings/ProjectVersion.txt   6000.3.20f1 (Unity 6.3 LTS)
 `services.core` · `services.analytics`가 따라 나가면서 **`newtonsoft-json`을 요구하는 것이
 `com.livay.runtime` 하나로 정리됐다** — 의존이 왜 있는지가 그래프에 그대로 보인다.
 `ide.rider` · `ide.visualstudio`는 코드 내비게이션용이라 남겼다.
+# Studio draft WebGL bridge
+
+`GameBridge.LaunchDraft` accepts a Game Definition JSON string, validates it with
+`DefinitionLoader.Assert`, and runs the existing engine and presentation without
+publishing or fetching a package. This author hotseat view includes hidden
+information and uses primitive pieces when no published asset map exists.
+
+WebGL dispatches `livay-runtime` DOM events (`ready`, `error`, `quit`) through
+`Assets/Plugins/WebGL/StudioBridge.jslib`. The Studio host sends drafts only after
+Unity creation, waits for the actual ready signal, and quits on teardown.
+
+Build with Unity 6000.3.20f1 and its WebGL module:
+
+```
+Unity -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod LivayBuild.WebGLPlayer
+```
+
+Then run `npm run unity:import -- ../liv_ay_runtime/build/WebGL` in the Studio
+checkout before its build/deploy. Unity output is not committed. Source changes
+alone do not produce the WebGL binary. `node --test tests/studio-bridge.test.cjs`
+verifies the JavaScript event bridge; it does not compile C# or build Unity.

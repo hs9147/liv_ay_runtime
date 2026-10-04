@@ -26,6 +26,7 @@ using System.Collections;
 using Newtonsoft.Json;
 using UnityEngine;
 using Livay.Runtime.Presentation;
+using Livay.Runtime;
 
 public class GameBridge : MonoBehaviour
 {
@@ -163,6 +164,7 @@ public class GameBridge : MonoBehaviour
     // Called via UnitySendMessage("GameBridge", "QuitGame", "").
     public void QuitGame(string unused)
     {
+        StopAllCoroutines();
         if (_bootGo != null)
         {
             Destroy(_bootGo);
@@ -181,6 +183,8 @@ public class GameBridge : MonoBehaviour
     {
 #if UNITY_IOS && !UNITY_EDITOR
         _SendEvent(eventJson);
+#elif UNITY_WEBGL && !UNITY_EDITOR
+        LivayStudioEvent(eventJson);
 #elif UNITY_ANDROID && !UNITY_EDITOR
         using (var bridge = new AndroidJavaClass("com.livay.runtime.UnityBridge"))
             bridge.CallStatic("onEvent", eventJson);
@@ -195,10 +199,37 @@ public class GameBridge : MonoBehaviour
 
     IEnumerator WaitForReady(NetworkBoot boot)
     {
-        // Capture NetworkBoot failures immediately so the caller gets a real reason
-        // rather than a 30-second timeout. OnFailure fires before Start() yields.
         string failureReason = null;
         boot.OnFailure = reason => { failureReason = reason; };
+        yield return WaitForController(() => failureReason);
+    }
+
+    // Studio sends saved Definition JSON without an auth token or publication id.
+    public void LaunchDraft(string json)
+    {
+        StopAllCoroutines();
+        if (_bootGo != null) Destroy(_bootGo);
+        _bootGo = null;
+        GameDefinition def;
+        try { def = DefinitionLoader.Assert(json); }
+        catch (System.Exception e)
+        {
+            SendToFlutter(MakeEvent("error", e.Message));
+            return;
+        }
+        _bootGo = new GameObject("DraftBoot");
+        _bootGo.transform.SetParent(transform);
+        var boot = _bootGo.AddComponent<DraftBoot>();
+        boot.Definition = def;
+        string failureReason = null;
+        boot.OnFailure = reason => { failureReason = reason; };
+        StartCoroutine(WaitForController(() => failureReason));
+    }
+
+    IEnumerator WaitForController(System.Func<string> failure)
+    {
+        // Capture NetworkBoot failures immediately so the caller gets a real reason
+        // rather than a 30-second timeout. OnFailure fires before Start() yields.
 
         float timeout = 30f;
         float elapsed = 0f;
@@ -210,9 +241,9 @@ public class GameBridge : MonoBehaviour
             elapsed += Time.deltaTime;
             if (_bootGo == null) yield break; // QuitGame was called
 
-            if (failureReason != null)
+            if (failure() != null)
             {
-                SendToFlutter(MakeEvent("error", failureReason));
+                SendToFlutter(MakeEvent("error", failure()));
                 yield break;
             }
 
@@ -244,5 +275,9 @@ public class GameBridge : MonoBehaviour
 #if UNITY_IOS && !UNITY_EDITOR
     [System.Runtime.InteropServices.DllImport("__Internal")]
     static extern void _SendEvent(string json);
+#endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    static extern void LivayStudioEvent(string json);
 #endif
 }
