@@ -115,6 +115,8 @@ namespace Livay.Runtime.Presentation
         {
             switch (move.Rule)
             {
+                case "trackMove":
+                    return new Command { Type = "trackMove", Piece = move.Piece };
                 case "step":
                 case "jump-capture":
                 case "slide-adjacent-empty":

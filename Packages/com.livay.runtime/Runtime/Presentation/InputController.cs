@@ -83,7 +83,7 @@ namespace Livay.Runtime.Presentation
                         Highlights.Clear();
                         _selectedPieceId = null;
                         _legal = null;
-                        Controller.Apply(new Command { Type = "move", Piece = legal.Piece, To = legal.To });
+                        Controller.Apply(TableReadout.ToCommand(legal));
                     }
                     return;
                 }

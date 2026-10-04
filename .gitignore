@@ -34,6 +34,8 @@ sysinfo.txt
 # UaaL native bridge plugins — hand-authored, not NuGet-restored.
 !/Assets/Plugins/iOS
 !/Assets/Plugins/Android
+!/Assets/Plugins/LivayWebGL.jslib
+!/Assets/Plugins/LivayWebGL.jslib.meta
 
 # macOS
 .DS_Store

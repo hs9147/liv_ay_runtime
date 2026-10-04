@@ -26,6 +26,7 @@ using System.Collections;
 using Newtonsoft.Json;
 using UnityEngine;
 using Livay.Runtime.Presentation;
+using Livay.Runtime;
 
 public class GameBridge : MonoBehaviour
 {
@@ -131,10 +132,7 @@ public class GameBridge : MonoBehaviour
         // QuitGame이 null로 바꾼 것을 옛 코루틴이 보기 전에 새 판이 들어선다.
         //
         // 이 컴포넌트가 시작하는 코루틴은 WaitForReady뿐이라 전부 세워도 안전하다.
-        StopAllCoroutines();
-
-        if (_bootGo != null)
-            Destroy(_bootGo);
+        ClearGame();
 
         LaunchParams p;
         try { p = JsonConvert.DeserializeObject<LaunchParams>(json); }
@@ -163,12 +161,65 @@ public class GameBridge : MonoBehaviour
     // Called via UnitySendMessage("GameBridge", "QuitGame", "").
     public void QuitGame(string unused)
     {
+        ClearGame();
+        SendToFlutter(MakeEvent("quit", ""));
+    }
+
+    void ClearGame()
+    {
+        StopAllCoroutines();
         if (_bootGo != null)
         {
+            // Disable immediately: Destroy is deferred, including the old camera.
+            _bootGo.SetActive(false);
             Destroy(_bootGo);
             _bootGo = null;
         }
-        SendToFlutter(MakeEvent("quit", ""));
+    }
+
+    // Studio author preview: raw, unpublished definition; no network or auth token.
+    public void LaunchDraft(string json)
+    {
+        ClearGame();
+        try
+        {
+            var def = DefinitionLoader.Assert(json);
+            _bootGo = new GameObject("DraftBoot");
+            _bootGo.transform.SetParent(transform);
+            var initial = Engine.CreateInitialState(def);
+            _bootGo.AddComponent<BoardRenderer>().Render(def, initial);
+            // Boardless games still need a camera for the IMGUI readout.
+            if (Camera.main == null)
+            {
+                var cameraGo = new GameObject("Draft Camera");
+                cameraGo.transform.SetParent(_bootGo.transform);
+                cameraGo.tag = "MainCamera";
+                var camera = cameraGo.AddComponent<Camera>();
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.10f, 0.11f, 0.13f);
+            }
+            var spawner = _bootGo.AddComponent<PieceSpawner>();
+            // With no KindMap/address, SpawnInitial uses primitives synchronously.
+            var spawn = spawner.SpawnInitial(def, initial);
+            while (spawn.MoveNext()) { }
+            var ctrl = _bootGo.AddComponent<GameController>();
+            ctrl.Spawner = spawner;
+            ctrl.Viewer = ""; // Explicit author view, including hidden information.
+            ctrl.Init(def);
+            _bootGo.AddComponent<TableReadoutView>().Controller = ctrl;
+            if (def.Board != null)
+            {
+                var input = _bootGo.AddComponent<InputController>();
+                input.Controller = ctrl;
+                input.Highlights = _bootGo.AddComponent<HighlightManager>();
+            }
+            SendToFlutter(MakeEvent("ready", def.Id));
+        }
+        catch (System.Exception e)
+        {
+            ClearGame();
+            SendToFlutter(MakeEvent("error", "draft failed: " + e.Message));
+        }
     }
 
     // ---------------------------------------------------------------
@@ -179,7 +230,9 @@ public class GameBridge : MonoBehaviour
     // The native host app must register a listener before Unity starts.
     public static void SendToFlutter(string eventJson)
     {
-#if UNITY_IOS && !UNITY_EDITOR
+#if UNITY_WEBGL && !UNITY_EDITOR
+        LivayRuntimeEvent(eventJson);
+#elif UNITY_IOS && !UNITY_EDITOR
         _SendEvent(eventJson);
 #elif UNITY_ANDROID && !UNITY_EDITOR
         using (var bridge = new AndroidJavaClass("com.livay.runtime.UnityBridge"))
@@ -231,6 +284,11 @@ public class GameBridge : MonoBehaviour
 
     static string MakeEvent(string type, string message) =>
         JsonConvert.SerializeObject(new { type, message });
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    static extern void LivayRuntimeEvent(string json);
+#endif
 
     [System.Serializable]
     struct LaunchParams
