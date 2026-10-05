@@ -186,33 +186,7 @@ public class GameBridge : MonoBehaviour
             var def = DefinitionLoader.Assert(json);
             _bootGo = new GameObject("DraftBoot");
             _bootGo.transform.SetParent(transform);
-            var initial = Engine.CreateInitialState(def);
-            _bootGo.AddComponent<BoardRenderer>().Render(def, initial);
-            // Boardless games still need a camera for the IMGUI readout.
-            if (Camera.main == null)
-            {
-                var cameraGo = new GameObject("Draft Camera");
-                cameraGo.transform.SetParent(_bootGo.transform);
-                cameraGo.tag = "MainCamera";
-                var camera = cameraGo.AddComponent<Camera>();
-                camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = new Color(0.10f, 0.11f, 0.13f);
-            }
-            var spawner = _bootGo.AddComponent<PieceSpawner>();
-            // With no KindMap/address, SpawnInitial uses primitives synchronously.
-            var spawn = spawner.SpawnInitial(def, initial);
-            while (spawn.MoveNext()) { }
-            var ctrl = _bootGo.AddComponent<GameController>();
-            ctrl.Spawner = spawner;
-            ctrl.Viewer = ""; // Explicit author view, including hidden information.
-            ctrl.Init(def);
-            _bootGo.AddComponent<TableReadoutView>().Controller = ctrl;
-            if (def.Board != null)
-            {
-                var input = _bootGo.AddComponent<InputController>();
-                input.Controller = ctrl;
-                input.Highlights = _bootGo.AddComponent<HighlightManager>();
-            }
+            _bootGo.AddComponent<DraftBoot>().Initialize(def);
             SendToFlutter(MakeEvent("ready", def.Id));
         }
         catch (System.Exception e)
@@ -231,7 +205,7 @@ public class GameBridge : MonoBehaviour
     public static void SendToFlutter(string eventJson)
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
-        LivayRuntimeEvent(eventJson);
+        LivayStudioEvent(eventJson);
 #elif UNITY_IOS && !UNITY_EDITOR
         _SendEvent(eventJson);
 #elif UNITY_ANDROID && !UNITY_EDITOR
@@ -248,10 +222,15 @@ public class GameBridge : MonoBehaviour
 
     IEnumerator WaitForReady(NetworkBoot boot)
     {
-        // Capture NetworkBoot failures immediately so the caller gets a real reason
-        // rather than a 30-second timeout. OnFailure fires before Start() yields.
         string failureReason = null;
         boot.OnFailure = reason => { failureReason = reason; };
+        yield return WaitForController(() => failureReason);
+    }
+
+    IEnumerator WaitForController(System.Func<string> failure)
+    {
+        // Capture NetworkBoot failures immediately so the caller gets a real reason
+        // rather than a 30-second timeout. OnFailure fires before Start() yields.
 
         float timeout = 30f;
         float elapsed = 0f;
@@ -263,9 +242,9 @@ public class GameBridge : MonoBehaviour
             elapsed += Time.deltaTime;
             if (_bootGo == null) yield break; // QuitGame was called
 
-            if (failureReason != null)
+            if (failure() != null)
             {
-                SendToFlutter(MakeEvent("error", failureReason));
+                SendToFlutter(MakeEvent("error", failure()));
                 yield break;
             }
 
@@ -285,11 +264,6 @@ public class GameBridge : MonoBehaviour
     static string MakeEvent(string type, string message) =>
         JsonConvert.SerializeObject(new { type, message });
 
-#if UNITY_WEBGL && !UNITY_EDITOR
-    [System.Runtime.InteropServices.DllImport("__Internal")]
-    static extern void LivayRuntimeEvent(string json);
-#endif
-
     [System.Serializable]
     struct LaunchParams
     {
@@ -302,5 +276,9 @@ public class GameBridge : MonoBehaviour
 #if UNITY_IOS && !UNITY_EDITOR
     [System.Runtime.InteropServices.DllImport("__Internal")]
     static extern void _SendEvent(string json);
+#endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    static extern void LivayStudioEvent(string json);
 #endif
 }

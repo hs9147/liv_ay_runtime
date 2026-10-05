@@ -60,3 +60,44 @@ ProjectSettings/ProjectVersion.txt   6000.3.20f1 (Unity 6.3 LTS)
 `services.core` · `services.analytics`가 따라 나가면서 **`newtonsoft-json`을 요구하는 것이
 `com.livay.runtime` 하나로 정리됐다** — 의존이 왜 있는지가 그래프에 그대로 보인다.
 `ide.rider` · `ide.visualstudio`는 코드 내비게이션용이라 남겼다.
+# Studio draft WebGL bridge
+
+`GameBridge.LaunchDraft` accepts a Game Definition JSON string, validates it with
+`DefinitionLoader.Assert`, and runs the existing engine and presentation without
+publishing or fetching a package. This author hotseat view includes hidden
+information and uses primitive pieces when no published asset map exists.
+
+WebGL dispatches `livay-runtime` DOM events (`ready`, `error`, `quit`) through
+`Assets/Plugins/WebGL/StudioBridge.jslib`. The Studio host sends drafts only after
+Unity creation, waits for the actual ready signal, and quits on teardown.
+
+Build with Unity 6000.3.20f1 and its WebGL module:
+
+```
+Unity -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod LivayBuild.WebGLPlayer
+```
+
+Then run `npm run unity:import -- ../liv_ay_runtime/build/WebGL` in the Studio
+checkout before its build/deploy. Unity output is not committed. Source changes
+alone do not produce the WebGL binary. `node --test tests/studio-bridge.test.cjs`
+verifies the JavaScript event bridge; it does not compile C# or build Unity.
+
+The integrated boot path keeps one `DraftBoot` and one WebGL event plugin.
+`DraftBoot.Initialize` uses only synchronous primitive spawning so validation,
+engine, and presentation exceptions reach `GameBridge` immediately. A failed
+draft is removed before an error event; replacing a game disables its old root
+before Unity's deferred destruction, preventing reuse of its camera.
+
+`DraftBridgeTests` covers same-frame replacement, draft-owned camera cleanup,
+boardless presentation, playable track moves, invalid input, and quit. Studio's
+author view intentionally includes hidden information; this is not a player
+authorization path.
+
+Integration verification (2026-10-05, Unity 6000.3.20f1): the expanded draft
+lifecycle test passed through Unity MCP; the full EditMode batch XML reports
+56 passed, 0 failed, 0 skipped (39.81 s). The Node event-bridge test also passes.
+The WebGL build reports `Succeeded` (1:53.31); its 60 error/20 warning counters
+include repeated editor MCP connection-refused diagnostics during batchmode,
+so this is not a zero-diagnostic build. The generated player was independently
+checked in a browser with the real Studio host: tic-tac-toe placement and turn
+change, ludo-mini roll/trackMove and turn change, and boardless splendor-mini.

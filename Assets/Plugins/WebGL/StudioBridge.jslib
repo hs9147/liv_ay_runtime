@@ -1,7 +1,7 @@
 mergeInto(LibraryManager.library, {
-  LivayRuntimeEvent: function (json) {
+  LivayStudioEvent: function (ptr) {
     window.dispatchEvent(new CustomEvent("livay-runtime", {
-      detail: JSON.parse(UTF8ToString(json))
+      detail: JSON.parse(UTF8ToString(ptr))
     }));
   }
 });
